@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.4.0（M4 已实施） · 作者：by Mr lin · 日期：2026-12-05
+> 版本：v0.6.0（M5.1 站点隔离） · 作者：by Mr lin · 日期：2026-12-06
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -41,8 +41,8 @@
          └────────────┴────────────┴────────────┴───────────────┘
                          文件系统（程序目录，全离线）
 
-Chromium 进程 × N（每个身份一个）
-  --user-data-dir="profiles/<id>"
+Chromium 进程 × N（每个站点×身份档案一个）
+  --user-data-dir="profiles/<站点id>/<身份id>"
   --load-extension="ext"
   --disable-extensions-except="ext"
 ```
@@ -62,7 +62,7 @@ Chromium 进程 × N（每个身份一个）
 | 运行时 | .NET Framework 4.8 | 系统自带，免安装 |
 | 语言 | C# 7.3 | net48 默认支持上限附近，避免新语法 |
 | UI | WPF | 原生窗口、DPI 支持、无第三方 UI 库 |
-| 内核 | 开源 Chromium 稳定构建 | 版本 ≥ 111（manifest `world: "MAIN"`），锁版本 + SHA256 |
+| 内核 | 开源 Chromium 便携构建 | 161.0.8203.0（Win x64），锁版本 + SHA256 |
 | 扩展 | Manifest V3 | 最小权限，无远程代码 |
 | 构建 | .NET SDK 8 + ReferenceAssemblies 包；PowerShell 7 打包 | 国内 NuGet 镜像 |
 | 安装形态 | 免安装目录（zip） | 不用 MSI，不做自注册 |
@@ -106,7 +106,9 @@ youhou/
 │   ├─ scripts/
 │   ├─ backup/scripts/<sha8>/
 │   └─ backup/deleted/
-├─ profiles/<id>/                 浏览器用户目录（不入 git）
+├─ profiles/<站点>/<身份>/        每个站点入口按身份保存的浏览器档案（不入 git）
+├─ data/backup/deleted-sites/      删除站点时移入的整站档案（不入 git）
+├─ data/backup/deleted-profiles/   删除身份时清理的遗留档案（不入 git）
 ├─ chromium/                      便携内核（不入 git）
 ├─ tools/kernel.json              内核版本、下载源、SHA256
 ├─ scripts/
@@ -171,7 +173,7 @@ youhou/
 
 | 字段 | 规则 |
 |---|---|
-| `identities[].id` | `^[a-z0-9_-]{1,32}$`，ASCII；目录 `profiles/<id>` |
+| `identities[].id` | `^[a-z0-9_-]{1,32}$`，ASCII；档案目录 `profiles/<siteId>/<identityId>` |
 | `scripts[].file` | `s_<sha256前8位>.user.js`，由内容哈希生成 |
 | `scripts[].order` | 递增整数，导入顺序；同 run-at 内排序依据 |
 | `scripts[].matches` | 仅接受 Chrome match pattern，不接受正则 `@include` |
@@ -183,7 +185,7 @@ youhou/
 
 - 保存配置：写 `config.json.tmp` → `File.Replace` 覆盖，保留 `config.json.bak`；
 - 配置损坏：自动改名 `config.corrupt-<时间戳>.json`，用默认配置启动并在日志中告警；
-- 路径可写性：启动时在程序目录写探针文件；失败则整体切到 `%LOCALAPPDATA%\Youhou\`；
+- 路径可写性：启动时在程序目录写探针文件；失败直接报错退出，不回退任何外部目录（保证 U 盘便携、数据不外泄）；
 - 所有相对路径以程序目录为基准，运行时转绝对路径。
 
 ## 六、核心模块设计
@@ -254,20 +256,20 @@ youhou/
 
 | 操作 | 规则 |
 |---|---|
-| 创建 | 输入显示名，系统生成 `id`（如 `id_1a2b`）；创建目录 `profiles/<id>` |
+| 创建 | 输入显示名，系统生成 `id`（如 `id_1a2b`）；不预建档案目录，打开站点时才生成 `profiles/<siteId>/<identityId>` |
 | 改名 | 只改 `name`，不改目录 |
-| 删除 | 先确认；被站点引用时要求先改绑或同时删除站点；`profiles/<id>` 移入 `data/backup/deleted-profiles/<id>-<时间戳>`，不物理删除 |
+| 删除 | 先确认；被站点引用时要求先改绑或同时删除站点；扫描各站点下同名档案，移入 `data/backup/deleted-profiles/<站点>-<身份>-<时间戳>`，不物理删除 |
 | 默认 | 首次启动自动建 `default` |
 
-隔离：每个身份独立 `user-data-dir`，Cookie、localStorage、IndexedDB、缓存、`chrome.storage` 均随档案隔离；`ext/` 与 `config.json` 共享。
+隔离：档案键 `siteId/identityId`；Cookie、localStorage、IndexedDB、缓存、`chrome.storage` 均随档案隔离；`ext/` 与 `config.json` 共享。
 
 ### 6.6 BrowserLauncher 与 ProcessRegistry
 
-启动参数（每次一个身份一个进程）：
+启动参数（每次一个站点×身份档案一个进程）：
 
 ```
 chromium.exe
-  --user-data-dir="<root>\profiles\<id>"
+  --user-data-dir="<root>\profiles\<siteId>\<identityId>"
   --load-extension="<root>\ext"
   --disable-extensions-except="<root>\ext"
   --no-first-run
@@ -279,10 +281,11 @@ chromium.exe
 ```
 
 - `ProcessStartInfo`: `UseShellExecute=false`，`WorkingDirectory=<root>`，参数逐个加引号；
-- 启动后记录 `identityId → rootPid`；`WaitForExit` 异步监听，退出码写日志；
-- 同身份再次启动：Chromium 自行复用现有实例，新进程快速退出，界面按"已复用"处理；
+- 启动后记录 `profileKey (siteId/identityId) → rootPid`；`WaitForExit` 异步监听，退出码写日志；
+- 同一档案再次启动：Chromium 自行复用现有实例，URL 在已开窗口的新标签打开（不强制另开窗口，避免新窗口落到屏幕外）；
+- 删除站点：若该站点仍有档案在运行则拒绝；删除配置后把 `profiles/<siteId>/` 移入 `data/backup/deleted-sites/`；
 - 关闭：先 `CloseMainWindow()`，等 3 秒；未退则 `taskkill /PID <pid> /T /F`；
-- 启动器退出时若有身份运行：弹确认「一并关闭 / 取消」，确认后逐个关闭并等待退出。
+- 启动器退出时若有档案运行：弹确认「一并关闭 / 取消」，确认后逐个关闭并等待退出。
 
 ### 6.7 ConfigService / LogService
 
@@ -350,17 +353,17 @@ chromium.exe
 
 解析 → 校验 → 冲突处理 → 备份 → 写源库 → 更新配置 → pending → 日志。
 
-### 8.3 打开站点（按绑定身份）
+### 8.3 打开站点（按站点×身份档案）
 
 ```
 用户打开站点条目
-  → 读取 site.identityId
-  → 该身份进程未运行：启动 chromium --user-data-dir=profiles/<id> <site.url>
-  → 该身份进程已运行：复用进程打开 URL（同身份共享登录态）
-  → 不影响其它身份的进程与窗口
+  → 以 site.id + site.identityId 组成档案键
+  → 该档案进程未运行：启动 chromium --user-data-dir=profiles/<siteId>/<identityId> <site.url>
+  → 该档案进程已运行：复用进程，在已开窗口的新标签打开 URL（登录态延续）
+  → 不影响其它站点或其它身份的进程与窗口
 ```
 
-同一网址建立两个站点条目、绑定两个身份，即得到两个独立浏览器进程；两者可同时登录不同账号，Cookie、localStorage、缓存互不干扰。绑定同一身份的两个条目共享登录态。
+同一网址建立两个站点条目、绑定两个身份，即得到两个独立浏览器进程；两者可同时登录不同账号，Cookie、localStorage、缓存互不干扰。即使两个条目绑定同一身份，也因站点不同而各自使用独立档案。
 
 ### 8.4 导入（浏览器运行中）
 
@@ -496,8 +499,10 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 已完成 |
 | M3 | 解析、导入、备份、校验 | 2.5 | 已完成 |
 | M4 | 同步、manifest、扩展骨架 | 1.5 | 已完成 |
-| M5 | 完整界面与状态机 | 2.5 | 待开始 |
-| M6 | 内核接入、打包、自测 | 2 | 待开始 |
+| M5 | 内核接入 | 1 | 已完成 |
+| M5.1 | 站点×身份档案隔离、纯便携路径 | 1 | 已完成 |
+| M6 | 完整界面与状态机 | 2.5 | 待开始 |
+| M7 | 打包与自测 | 1 | 待开始 |
 | 缓冲 | 环境与兼容问题 | 2 | — |
 | 合计 | | 约 14 人日 | — |
 
@@ -509,11 +514,15 @@ M3 实际落地：`Services/`（UserscriptParser/ImportService/ScriptStorage/Scr
 
 M4 实际落地：`ScriptLibraryService`（同步/清理/内容比较/原子复制/缺失警告）与 `ManifestService`（run-at 分组、order 排序、world MAIN、无 BOM、原子替换）；启动时生成扩展并记录启用/复制/清理数量，运行中改动只提示待生效；`test/ConsoleTests` 17 组 / 149 项断言，端到端实测空库→导入→重启同步→禁用→重启清理全链路通过。
 
+M5 实际落地（v0.5.0）：官方 Chromium 快照 161.0.8203.0 放在 `Launcher.exe` 同级 `chromium\`，`--load-extension` 加载运行时生成的扩展，`world: "MAIN"` 脚本真实执行；本地测试页标题被改为 `UH-INJECTED` 并出现 `INJECTED-OK` 标记。该快照首次创建档案会丢弃命令行网址，`BrowserLauncher` 对首次启动采用「先起窗口、再复用档案打开网址」两步；已有档案直接带网址启动。另修复日志列表同步滚动导致的 ItemsControl 异常退出。
+
+M5.1 实际落地（v0.6.0）：档案目录与进程登记键改为 `siteId/identityId`；`ProcessRegistry` 增加 `IsAnyRunning` 供删除站点时拦截运行中档案；`SiteService.Delete` 把整站档案移入 `data/backup/deleted-sites/`；`IdentityService.Delete` 清理各站点遗留同名档案至 `deleted-profiles/`；`PathService` 移除 LocalAppData 回退，探针失败直接抛错并在 `App` 中提示退出。`test/ConsoleTests` 17 组 / 160 项断言通过；真实内核实测同网址双入口（不同身份）互不串档，复开入口 A 会话延续为 `PREV-A`。
+
 ## 十六、风险与对策
 
 | 风险 | 影响 | 对策 |
 |---|---|---|
-| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 选版本前先做 30 分钟验证；锁定 ≥111 的 Chromium 构建 |
+| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 已用 161.0.8203.0 验证通过；升级内核前先回归注入 |
 | 杀软拦截便携内核 | 打不开 | 说明文档提示加白；后续考虑签名 |
 | SmartScreen 拦截启动器 | 首次运行受限 | 交付说明；后续购证书签名 |
 | 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |
@@ -559,16 +568,19 @@ public sealed class SiteService {
     static string Validate(AppConfig config, string name, string url, string identityId);
 }
 
-// 内核启动与进程登记
+// 内核启动与进程登记（档案键 = siteId/identityId）
 public sealed class BrowserLauncher {
-    LaunchResult Launch(string identityId, string url);
-    static string BuildArguments(AppPaths paths, string identityId, string url);
+    LaunchResult Launch(string siteId, string identityId, string url);
+    static string ProfileKey(string siteId, string identityId);
+    static string ProfileDir(AppPaths paths, string siteId, string identityId);
+    static string BuildArguments(AppPaths paths, string siteId, string identityId, string url);
 }
 
 public sealed class ProcessRegistry {
     bool AnyRunning { get; }
-    bool IsRunning(string identityId);
-    void Track(string identityId, Process process);
+    bool IsRunning(string profileKey);
+    bool IsAnyRunning(Func<string, bool> match);
+    void Track(string profileKey, Process process);
     int CloseAll(TimeSpan grace);
 }
 ```
@@ -598,6 +610,14 @@ M4 实现签名：
 public ScriptSyncResult ScriptLibraryService.Sync(AppPaths paths, AppConfig config);
 public ManifestResult ManifestService.Generate(AppPaths paths, AppConfig config);
 public static string ManifestService.ToManifestRunAt(string runAt);
+```
+
+M5 实现签名：
+
+```csharp
+public LaunchResult BrowserLauncher.Launch(string siteId, string identityId, string url);
+public static string BrowserLauncher.BuildArguments(AppPaths paths, string siteId, string identityId, string url); // url 为空时不追加
+public static string BrowserLauncher.ProfileKey(string siteId, string identityId);
 ```
 
 ### C. 默认配置生成

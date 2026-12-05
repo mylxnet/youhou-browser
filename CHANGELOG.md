@@ -4,6 +4,8 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v0.6.0 | 2026-12-06 | M5.1：档案改为「站点 × 身份」，同网址双入口真实内核实测互不串档；取消外部路径回退，纯便携 |
+| v0.5.0 | 2026-12-06 | M5：接入便携 Chromium 内核，`--load-extension` + `world: MAIN` 真实注入验收通过 |
 | v0.4.0 | 2026-12-05 | M4：启用脚本同步到 ext、按 run-at + order 生成 MV3 manifest |
 | v0.3.0 | 2026-12-05 | M3：油猴脚本解析/导入/备份/启停，脚本库界面与同名冲突处理 |
 | v0.2.0 | 2026-12-05 | M2：配置持久化、站点增删改与身份绑定、身份管理、进程收口 |
@@ -13,6 +15,48 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v0.6.0（2026-12-06）
+
+**调整**
+
+- 档案粒度由「每身份」改为「站点 × 身份」：目录 `profiles/<siteId>/<identityId>`，`--user-data-dir`、进程登记键、复用判断均按档案键 `siteId/identityId`；
+- 同一站点条目再次打开：复用该档案已有的内核进程，在同一窗口新标签打开网址，登录会话延续；不同站点条目即使绑定同一身份也不共享 Cookie / localStorage / 缓存；
+- 取消 `%LOCALAPPDATA%\Youhou` 回退：程序目录写探针失败时直接报错退出，所有数据只留在便携目录内；
+- 删除站点：该站点仍有档案在运行时拒绝删除；删除后把 `profiles/<siteId>/` 整体移入 `data/backup/deleted-sites/`；
+- 删除身份：被站点引用时仍拒绝；未被引用时扫描各站点下的同名档案，移入 `data/backup/deleted-profiles/`；
+- 界面文案同步为「每个站点按身份保存独立档案」。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe 版本 0.6.0；
+- ConsoleTests：17 组 / 160 项断言全部通过（含档案键区分、站点删除备份、身份遗留档案清理、参数不含 `--new-window`）；
+- 真实内核隔离实测（同网址两个入口、绑定两个身份）：入口 A 首次标题 `UH-A-PREV-none`，入口 B 首次 `UH-B-PREV-none`，两进程各自 `--user-data-dir` 为 `profiles/site_iso001/default` 与 `profiles/site_iso002/id_iso`，档案目录均生成 `Local State` / `Default`；
+- 会话连续实测：复开入口 A，标题变为 `UH-A-PREV-A`（同一档案读到上次写入值），内核进程数仍为 A=1、B=1；
+- 退出收口：关闭启动器 → 确认退出 → 退出码 0，内核根进程 0 个；
+- 截图：`doc/images/v060-isolation.png`（左 A 复开 PREV-A，右 B PREV-none）。
+
+### v0.5.0（2026-12-06）
+
+**新增**
+
+- 接入便携内核：官方 Chromium 快照 161.0.8203.0（Win x64），放在 `Launcher.exe` 同级 `chromium\` 目录；启动器探测到内核后打开站点不再提示安装；
+- 真实注入验收：`--load-extension` 加载启动时生成的 MV3 扩展，`world: "MAIN"` 的 content script 在页面直接执行；本地测试页脚本把标题改为 `UH-INJECTED` 并插入绿色 `INJECTED-OK` 标记；
+- 首次启动兜底：该内核快照在新档案第一次启动时会丢弃命令行网址，`BrowserLauncher` 改为先起窗口、再复用同一档案打开网址；二次及以后启动直接带网址；
+- 退出日志：`AppDomain.UnhandledException` 与 `OnExit` 写入日志，便于排查异常退出。
+
+**修复**
+
+- 连续写入运行日志时，`Logs_CollectionChanged` 同步 `ScrollIntoView` 在布局中重入，触发 WPF「ItemsControl 与它的项源不一致」，异常处理中写日志二次触发导致启动器退出；改为 `DispatcherPriority.Background` 异步滚动。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe 版本 0.5.0；
+- ConsoleTests：17 组 / 149 项断言全部通过；
+- 全新档案端到端：启动器 → 站点页打开 InjectTest → 内核进程启动、标题变为 `UH-INJECTED`、页面出现 `INJECTED-OK`；
+- 已有档案端到端：直接带网址启动，注入同样通过；
+- 退出收口：关闭主窗口 → 确认退出 → 内核进程 0 个、启动器进程 0 个；
+- 截图：`doc/images/kernel-injected.png`。
 
 ### v0.4.0（2026-12-05）
 

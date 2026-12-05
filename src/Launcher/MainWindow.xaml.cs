@@ -16,7 +16,7 @@ namespace YouhouApp
         private readonly LogService _log;
         private readonly ConfigService _configService;
         private readonly IdentityService _identityService;
-        private readonly SiteService _siteService = new SiteService();
+        private readonly SiteService _siteService;
         private readonly ImportService _importService;
         private readonly ScriptService _scriptService = new ScriptService();
         private readonly ScriptLibraryService _scriptLibrary = new ScriptLibraryService();
@@ -37,6 +37,7 @@ namespace YouhouApp
             _log = log;
             _configService = new ConfigService(paths, log);
             _identityService = new IdentityService(paths, log);
+            _siteService = new SiteService(paths, log);
             _importService = new ImportService(paths);
             _registry = new ProcessRegistry();
             _launcher = new BrowserLauncher(paths, log, _registry);
@@ -46,7 +47,6 @@ namespace YouhouApp
             _viewModel.Logs.CollectionChanged += Logs_CollectionChanged;
 
             _config = _configService.Load();
-            _identityService.EnsureProfileDirectories(_config);
 
             RefreshIdentityCombo(_config.settings.lastIdentity);
             RefreshSiteList(null);
@@ -105,9 +105,16 @@ namespace YouhouApp
 
         private void Logs_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.Action == NotifyCollectionChangedAction.Add && LogList.Items.Count > 0)
+            if (e.Action == NotifyCollectionChangedAction.Add)
             {
-                LogList.ScrollIntoView(LogList.Items[LogList.Items.Count - 1]);
+                // 同步 ScrollIntoView 会在布局过程中重入，连续日志时触发 ItemsControl 不一致
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (LogList.Items.Count > 0)
+                    {
+                        LogList.ScrollIntoView(LogList.Items[LogList.Items.Count - 1]);
+                    }
+                }), System.Windows.Threading.DispatcherPriority.Background);
             }
         }
 
@@ -295,8 +302,19 @@ namespace YouhouApp
                 return;
             }
 
+            if (_registry.IsAnyRunning(key =>
+                key.StartsWith(row.Id + "/", StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(
+                    "该站点还有浏览器窗口在运行，请先关闭后再删除。",
+                    "删除站点",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
             var confirm = MessageBox.Show(
-                "删除站点「" + row.Name + "」？",
+                "删除站点「" + row.Name + "」？\n该站点的登录档案会移入备份目录。",
                 "删除站点",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
@@ -306,7 +324,15 @@ namespace YouhouApp
             }
 
             int index = SiteList.SelectedIndex;
-            _siteService.Delete(_config, row.Id);
+            try
+            {
+                _siteService.Delete(_config, row.Id);
+            }
+            catch (Exception ex)
+            {
+                ShowActionError("删除站点", ex);
+                return;
+            }
             try
             {
                 _configService.Save(_config);
@@ -340,7 +366,7 @@ namespace YouhouApp
             LaunchResult result;
             try
             {
-                result = _launcher.Launch(row.IdentityId, row.Url);
+                result = _launcher.Launch(row.Id, row.IdentityId, row.Url);
             }
             catch (Exception ex)
             {

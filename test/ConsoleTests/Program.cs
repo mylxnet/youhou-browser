@@ -136,8 +136,7 @@ namespace YouhouConsoleTests
             var config = service.Load();
 
             var identities = new IdentityService(paths, log);
-            var sites = new SiteService();
-            identities.EnsureProfileDirectories(config);
+            var sites = new SiteService(paths, log);
 
             var accountB = identities.Create(config, "账号B");
             var siteA = sites.Add(config, "站点A", SameUrl, "default");
@@ -158,9 +157,7 @@ namespace YouhouConsoleTests
             Check(loaded.sites[0].identityId == "default", "站点A 绑定默认身份");
             Check(loaded.sites[1].identityId == accountB.id, "站点B 绑定账号B");
             Check(loaded.settings.lastIdentity == accountB.id, "lastIdentity 应回读为账号B");
-
-            int profileCount = Directory.GetDirectories(paths.ProfilesDir).Length;
-            Check(profileCount == 2, "身份档案目录应为 2 个");
+            Check(Directory.GetDirectories(paths.ProfilesDir).Length == 0, "建站时不应预建档案目录");
         }
 
         private static void TestCorruptRecovery()
@@ -182,7 +179,7 @@ namespace YouhouConsoleTests
             var log = new LogService(paths);
             var service = new ConfigService(paths, log);
             var identities = new IdentityService(paths, log);
-            var sites = new SiteService();
+            var sites = new SiteService(paths, log);
             var config = service.Load();
 
             var only = identities.Delete(config, "default");
@@ -196,10 +193,14 @@ namespace YouhouConsoleTests
             Check(config.identities.Any(i => i.id == used.id), "阻止删除后身份应保留");
 
             var unused = identities.Create(config, "可删除");
-            File.WriteAllText(Path.Combine(paths.ProfilesDir, unused.id, "marker.txt"), "x");
+            string staleSite = "site_aaaaaa";
+            string staleProfile = Path.Combine(paths.ProfilesDir, staleSite, unused.id);
+            Directory.CreateDirectory(staleProfile);
+            File.WriteAllText(Path.Combine(staleProfile, "marker.txt"), "x");
             var deleted = identities.Delete(config, unused.id);
             Check(deleted.Ok, "未引用身份应可删除：" + deleted.Error);
-            Check(!Directory.Exists(Path.Combine(paths.ProfilesDir, unused.id)), "档案目录应已移走");
+            Check(!Directory.Exists(staleProfile), "站点档案应已移走");
+            Check(!Directory.Exists(Path.Combine(paths.ProfilesDir, staleSite)), "空站点档案目录应清理");
             string backupRoot = Path.Combine(paths.BackupDir, "deleted-profiles");
             Check(Directory.Exists(backupRoot) && Directory.GetDirectories(backupRoot).Length == 1,
                 "档案应移入备份目录");
@@ -207,6 +208,8 @@ namespace YouhouConsoleTests
 
         private static void TestSiteValidation()
         {
+            var paths = NewPaths("site");
+            var log = new LogService(paths);
             var config = ConfigService.CreateDefault();
             Check(SiteService.Validate(config, "", SameUrl, "default") == "站点名称不能为空", "空名称校验");
             Check(SiteService.Validate(config, "站点", "ftp://x", "default") != null, "非 http 协议校验");
@@ -214,7 +217,7 @@ namespace YouhouConsoleTests
             Check(SiteService.Validate(config, "站点", SameUrl, "missing") == "请选择站点绑定的身份", "身份校验");
             Check(SiteService.Validate(config, "站点", SameUrl, "default") == null, "合法站点应通过");
 
-            var service = new SiteService();
+            var service = new SiteService(paths, log);
             var entry = service.Add(config, "站点", SameUrl, "default");
             Check(entry.id.StartsWith("site_") && entry.id.Length == 11, "站点 id 格式应为 site_ + 6 位");
             Check(config.sites.Count == 1, "新增后站点数应为 1");
@@ -233,25 +236,43 @@ namespace YouhouConsoleTests
             service.Update(config, entry, "改名站点", "https://other.example.com/", "default");
             Check(entry.name == "改名站点" && entry.url == "https://other.example.com/", "站点更新应生效");
 
+            string siteProfile = Path.Combine(paths.ProfilesDir, entry.id, "default");
+            Directory.CreateDirectory(siteProfile);
             service.Delete(config, entry.id);
             Check(config.sites.Count == 0, "删除后站点数应为 0");
+            Check(!Directory.Exists(Path.Combine(paths.ProfilesDir, entry.id)), "站点档案应已移走");
+            string siteBackup = Path.Combine(paths.BackupDir, "deleted-sites");
+            Check(Directory.Exists(siteBackup) && Directory.GetDirectories(siteBackup).Length == 1,
+                "站点档案应移入备份目录");
         }
 
         private static void TestBuildArguments()
         {
             var paths = NewPaths("args");
-            string args = BrowserLauncher.BuildArguments(paths, "default", SameUrl);
+            string siteId = "site_a1b2c3";
+            string profileDir = Path.Combine(paths.ProfilesDir, siteId, "default");
+            string args = BrowserLauncher.BuildArguments(paths, siteId, "default", SameUrl);
 
-            Check(args.Contains("--user-data-dir=\"" + Path.Combine(paths.ProfilesDir, "default") + "\""),
-                "应包含身份档案目录");
+            Check(args.Contains("--user-data-dir=\"" + profileDir + "\""), "应包含站点×身份档案目录");
             Check(args.Contains("--load-extension=\"" + paths.ExtDir + "\""), "应加载扩展目录");
             Check(args.Contains("--disable-extensions-except=\"" + paths.ExtDir + "\""), "应限定扩展目录");
+            Check(!args.Contains("--new-window"), "复用档案时不强制另开窗口");
             Check(args.Contains("\"" + SameUrl + "\""), "网址应为最后一个参数");
             Check(args.Contains("--no-first-run"), "应包含静默启动参数");
+            Check(args.EndsWith("\"" + SameUrl + "\""), "网址应位于参数末尾");
+
+            string otherIdentity = BrowserLauncher.BuildArguments(paths, siteId, "id_b", SameUrl);
+            string otherSite = BrowserLauncher.BuildArguments(paths, "site_ffffff", "default", SameUrl);
+            Check(!otherIdentity.Contains(profileDir), "同站点不同身份应使用不同档案");
+            Check(!otherSite.Contains(profileDir), "不同站点应使用不同档案");
+            Check(BrowserLauncher.ProfileKey(siteId, "default") !=
+                  BrowserLauncher.ProfileKey(siteId, "id_b"), "档案键应按身份区分");
+            Check(BrowserLauncher.ProfileKey(siteId, "default") !=
+                  BrowserLauncher.ProfileKey("site_ffffff", "default"), "档案键应按站点区分");
 
             var registry = new ProcessRegistry();
             var launcher = new BrowserLauncher(paths, new LogService(paths), registry);
-            var result = launcher.Launch("default", SameUrl);
+            var result = launcher.Launch(siteId, "default", SameUrl);
             Check(!result.Ok && result.Error.Contains("内核尚未安装"), "缺少内核时应提示安装");
         }
 
@@ -613,9 +634,11 @@ namespace YouhouConsoleTests
             };
             var process = Process.Start(info);
             Check(process != null, "测试进程应启动");
-            registry.Track("default", process);
+            registry.Track("site_a1b2c3/default", process);
             Check(registry.AnyRunning, "登记后应显示运行中");
-            Check(registry.IsRunning("default"), "身份应处于运行中");
+            Check(registry.IsRunning("site_a1b2c3/default"), "档案应处于运行中");
+            Check(registry.IsAnyRunning(key => key.StartsWith("site_a1b2c3/")), "按站点前缀应能匹配档案");
+            Check(!registry.IsAnyRunning(key => key.StartsWith("site_ffffff/")), "其他站点前缀不应匹配");
 
             int closed = registry.CloseAll(TimeSpan.FromSeconds(1));
             Check(closed == 1, "应关闭 1 个进程");

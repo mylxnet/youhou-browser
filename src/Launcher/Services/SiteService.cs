@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using YouhouApp.Models;
 
@@ -6,6 +7,14 @@ namespace YouhouApp.Services
 {
     public sealed class SiteService
     {
+        private readonly AppPaths _paths;
+        private readonly LogService _log;
+
+        public SiteService(AppPaths paths, LogService log)
+        {
+            _paths = paths;
+            _log = log;
+        }
         public SiteEntry Add(AppConfig config, string name, string url, string identityId)
         {
             string error = Validate(config, name, url, identityId);
@@ -41,6 +50,20 @@ namespace YouhouApp.Services
         public void Delete(AppConfig config, string siteId)
         {
             config.sites.RemoveAll(s => string.Equals(s.id, siteId, StringComparison.OrdinalIgnoreCase));
+
+            string profileDir = Path.Combine(_paths.ProfilesDir, siteId);
+            if (!Directory.Exists(profileDir))
+            {
+                return;
+            }
+
+            string backupDir = Path.Combine(
+                _paths.BackupDir,
+                "deleted-sites",
+                siteId + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            Directory.CreateDirectory(Path.GetDirectoryName(backupDir));
+            Directory.Move(profileDir, backupDir);
+            _log.Info("站点档案已移入 data/backup/deleted-sites：" + siteId);
         }
 
         public static string Validate(AppConfig config, string name, string url, string identityId)

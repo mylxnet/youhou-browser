@@ -17,7 +17,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="每个身份拥有独立的浏览器档案，可同时登录同一站点的不同账号。"
+        <TextBlock Text="身份作为账号标签；每个站点按身份保存独立档案，可同时登录同一站点的不同账号。"
                    Foreground="#6B7280" FontSize="11.5" Margin="0,0,0,10" />
 
         <Border Grid.Row="1" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="6">

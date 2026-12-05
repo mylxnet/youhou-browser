@@ -159,7 +159,7 @@
                                         HorizontalAlignment="Center" Margin="20,0">
                                 <TextBlock Text="暂无站点" FontSize="14" FontWeight="SemiBold"
                                            Foreground="#374151" HorizontalAlignment="Center" />
-                                <TextBlock Text="添加站点并绑定身份&#10;同一网址可建多个入口，同时登录互不影响"
+                                <TextBlock Text="添加站点并绑定身份&#10;每个站点独立档案；同一网址可建多个入口，同时登录互不影响"
                                            FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
                                            TextWrapping="Wrap" TextAlignment="Center" MaxWidth="220" />
                             </StackPanel>

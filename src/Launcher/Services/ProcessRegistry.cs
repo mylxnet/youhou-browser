@@ -22,16 +22,24 @@ namespace YouhouApp.Services
             }
         }
 
-        public bool IsRunning(string identityId)
+        public bool IsRunning(string profileKey)
         {
             lock (_lock)
             {
                 Process process;
-                return _running.TryGetValue(identityId, out process) && IsAlive(process);
+                return _running.TryGetValue(profileKey, out process) && IsAlive(process);
             }
         }
 
-        public void Track(string identityId, Process process)
+        public bool IsAnyRunning(Func<string, bool> match)
+        {
+            lock (_lock)
+            {
+                return _running.Any(pair => IsAlive(pair.Value) && match(pair.Key));
+            }
+        }
+
+        public void Track(string profileKey, Process process)
         {
             process.EnableRaisingEvents = true;
             process.Exited += (sender, args) =>
@@ -39,16 +47,16 @@ namespace YouhouApp.Services
                 lock (_lock)
                 {
                     Process current;
-                    if (_running.TryGetValue(identityId, out current) && ReferenceEquals(current, process))
+                    if (_running.TryGetValue(profileKey, out current) && ReferenceEquals(current, process))
                     {
-                        _running.Remove(identityId);
+                        _running.Remove(profileKey);
                     }
                 }
             };
 
             lock (_lock)
             {
-                _running[identityId] = process;
+                _running[profileKey] = process;
             }
         }
 

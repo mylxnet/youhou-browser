@@ -23,14 +23,6 @@ namespace YouhouApp.Services
             _log = log;
         }
 
-        public void EnsureProfileDirectories(AppConfig config)
-        {
-            foreach (var identity in config.identities)
-            {
-                Directory.CreateDirectory(Path.Combine(_paths.ProfilesDir, identity.id));
-            }
-        }
-
         public IdentityEntry Create(AppConfig config, string name)
         {
             name = (name ?? string.Empty).Trim();
@@ -46,8 +38,7 @@ namespace YouhouApp.Services
             string id = NewUniqueId(config);
             var entry = new IdentityEntry { id = id, name = name, note = "" };
             config.identities.Add(entry);
-            Directory.CreateDirectory(Path.Combine(_paths.ProfilesDir, id));
-            _log.Info("新增身份：" + name + "（profiles/" + id + "）");
+            _log.Info("新增身份：" + name);
             return entry;
         }
 
@@ -98,21 +89,35 @@ namespace YouhouApp.Services
                 };
             }
 
-            string profileDir = Path.Combine(_paths.ProfilesDir, entry.id);
-            if (Directory.Exists(profileDir))
+            string backupRoot = Path.Combine(_paths.BackupDir, "deleted-profiles");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            int moved = 0;
+            if (Directory.Exists(_paths.ProfilesDir))
             {
-                string backupDir = Path.Combine(
-                    _paths.BackupDir,
-                    "deleted-profiles",
-                    entry.id + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-                try
+                foreach (var siteDir in Directory.GetDirectories(_paths.ProfilesDir))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(backupDir));
-                    Directory.Move(profileDir, backupDir);
-                }
-                catch (Exception ex)
-                {
-                    return new DeleteIdentityResult { Ok = false, Error = "档案移入备份失败：" + ex.Message };
+                    string profileDir = Path.Combine(siteDir, entry.id);
+                    if (!Directory.Exists(profileDir))
+                    {
+                        continue;
+                    }
+                    string backupDir = Path.Combine(
+                        backupRoot,
+                        Path.GetFileName(siteDir) + "-" + entry.id + "-" + stamp);
+                    try
+                    {
+                        Directory.CreateDirectory(backupRoot);
+                        Directory.Move(profileDir, backupDir);
+                        moved++;
+                        if (!Directory.EnumerateFileSystemEntries(siteDir).Any())
+                        {
+                            Directory.Delete(siteDir);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        return new DeleteIdentityResult { Ok = false, Error = "档案移入备份失败：" + ex.Message };
+                    }
                 }
             }
 
@@ -121,7 +126,9 @@ namespace YouhouApp.Services
             {
                 config.settings.lastIdentity = config.identities[0].id;
             }
-            _log.Info("删除身份：" + entry.name + "（档案已移入 data/backup/deleted-profiles）");
+            _log.Info("删除身份：" + entry.name + (moved > 0
+                ? "（" + moved + " 个站点档案已移入 data/backup/deleted-profiles）"
+                : ""));
             return new DeleteIdentityResult { Ok = true };
         }
 

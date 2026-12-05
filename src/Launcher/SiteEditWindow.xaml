@@ -28,7 +28,7 @@
         <TextBox x:Name="UrlBox" Grid.Row="3" Height="30" Padding="8,4"
                  VerticalContentAlignment="Center" BorderBrush="#D1D5DB" />
 
-        <TextBlock Grid.Row="4" Text="绑定身份" Foreground="#6B7280" Margin="0,14,0,6" />
+        <TextBlock Grid.Row="4" Text="绑定身份（该站点按此身份保存独立档案）" Foreground="#6B7280" Margin="0,14,0,6" />
 
         <Grid Grid.Row="5">
             <Grid.RowDefinitions>

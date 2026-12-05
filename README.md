@@ -4,9 +4,9 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
-[![Kernel](https://img.shields.io/badge/Kernel-Chromium%20%28%E5%BE%85%E6%8E%A5%E5%85%A5%29-9CA3AF)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.4.0-0F766E)](CHANGELOG.md)
-[![Stage](https://img.shields.io/badge/Stage-M4%20%E6%89%A9%E5%B1%95%E4%B8%8E%20manifest-B45309)](doc/PROJECT_STATE.md)
+[![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.0-0F766E)](CHANGELOG.md)
+[![Stage](https://img.shields.io/badge/Stage-M5.1%20%E7%AB%99%E7%82%B9%E9%9A%94%E7%A6%BB-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -18,9 +18,10 @@
 - 专为固定业务站点设计：从启动器打开站点，脚本自动按 `@match` 注入；
 - 脚本由使用者自己导入，支持更新、禁用和备份，不把脚本写死在程序里；
 - 站点可绑定身份：同一网址建两个入口、分别用两个账号同时登录，互不影响；
-- 绿色目录、免安装、免管理员，整个程序可放 U 盘带走。
+- 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
+- 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M4 版本**：配置、站点/身份、脚本导入，以及启动时同步脚本并生成 MV3 扩展已可用；浏览器内核尚未接入，打开站点会提示安装内核。
+> 当前为 **M5.1 版本**：便携 Chromium 内核已接入并通过真实注入验收；档案粒度改为「站点 × 身份」，同一网址的两个入口实测各自登录、互不串档；程序目录不可写时直接报错退出，不再向 `%LOCALAPPDATA%` 等外部位置写数据。
 
 ### 🎯 核心特性
 
@@ -28,13 +29,14 @@
 |---|---|---|
 | 便携启动器 | 单实例运行，重复启动唤起已有窗口 | 已完成 |
 | 站点入口 | 用户自行添加/编辑/删除站点，每个站点绑定一个身份 | 已完成 |
-| 路径自检 | 程序目录不可写时自动切到用户目录 | 已完成 |
+| 路径自检 | 程序目录不可写时明确报错退出；数据只留在便携目录内 | 已完成 |
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
-| 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 规划中 |
+| 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 已完成 |
 | 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
 | 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
 | 扩展生成 | 启动时把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
-| 多身份 | 每身份独立 `user-data-dir`，同网址双入口各登录一个账号 | 已完成 |
+| 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
+| 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
 
 ### 📸 界面
 
@@ -43,6 +45,18 @@
 | ![脚本页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
 *M4：启动时日志显示扩展生成结果；截图演示「界面导入测试 v1.2.3」启用与禁用*
+
+| 真实注入（Chromium 161.0.8203.0） |
+|---|
+| ![注入验证](doc/images/kernel-injected.png) |
+
+*M5：从启动器打开本地站点后，脚本把标题改为 `UH-INJECTED` 并插入绿色 `INJECTED-OK` 标记*
+
+| 站点隔离实测（同网址、两个身份） |
+|---|
+| ![站点隔离](doc/images/v060-isolation.png) |
+
+*M5.1：左＝入口 A 复开后读取到自己的 `A`；右＝同网址的入口 B 首次打开为 `none`，两档案、两进程互不串档*
 
 ### 🚀 快速开始
 
@@ -58,6 +72,8 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 
 # 产物（exe 与 Newtonsoft.Json.dll 需同目录）
 src/Launcher/bin/Release/net48/Launcher.exe
+
+# 开发运行：把便携 Chromium 放到 Launcher.exe 同级的 chromium\ 目录（含 chromium.exe）
 ```
 
 NuGet 已配置华为云国内镜像（`NuGet.config`）。
@@ -68,13 +84,14 @@ NuGet 已配置华为云国内镜像（`NuGet.config`）。
 |---|---|---|
 | 界面 | WPF / .NET Framework 4.8 | Win10/11 自带运行时，免安装 |
 | 语言 | C# 7.3 | 兼容 net48 |
-| 内核 | 开源 Chromium 便携构建 | 规划中，版本 ≥ 111 |
+| 内核 | 开源 Chromium 便携构建 | 161.0.8203.0（Windows x64），BSD 许可 |
 | 注入 | MV3 扩展 `world: "MAIN"` | 运行时生成 manifest |
 | 构建 | .NET SDK 8 + PowerShell 7 | 开发机构建，输出便携目录 |
 
 ### 🔒 数据与隐私
 
-- 全部数据保存在程序目录（不可写时为 `%LOCALAPPDATA%\Youhou`），不上传任何服务器；
+- 全部数据保存在程序目录（exe 同级），不写 `%LOCALAPPDATA%` 或其它外部位置，不上传任何服务器；
+- 程序目录不可写时启动器会报错退出，请把整个目录放到可写文件夹或 U 盘；
 - 日志只记录路径、操作与错误，不记录账号密码；
 - 脚本由使用者导入，导入前请确认来源可信。
 
@@ -95,12 +112,13 @@ youhou/
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
 ├─ prototype/              界面原型（HTML）
-├─ test/ConsoleTests/      net48 控制台测试（149 项断言）
+├─ test/ConsoleTests/      net48 控制台测试（160 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
+├─ chromium/               便携内核（体积大，不入库；放在 exe 同级）
 ├─ config.json             站点/身份/设置（运行时生成，不入库）
 ├─ data/                   运行时数据（不入库）
-├─ profiles/               身份档案（运行时生成）
+├─ profiles/<站点>/<身份>/  每站点×身份独立档案（运行时生成）
 ├─ ext/                    注入扩展（运行时生成）
 ├─ CHANGELOG.md
 ├─ NuGet.config
@@ -128,9 +146,9 @@ youhou/
 | 症状 | 原因 / 修复 |
 |---|---|
 | 双击后没有新窗口 | 程序只允许单实例，已有窗口被唤起；检查任务栏 |
-| 内核显示「未安装」 | 当前阶段正常；放入 `chromium/chromium.exe` 后即可打开站点 |
+| 内核显示「未安装」 | 缺少 `chromium\chromium.exe`；把它放到 `Launcher.exe` 同级目录后重试 |
 | 删除身份被拒绝 | 该身份仍被站点引用，或已是最后一个身份；先改绑/删除站点 |
-| 程序目录被拒绝写入 | 启动器会自动改用 `%LOCALAPPDATA%\Youhou`，日志中有记录 |
+| 程序目录被拒绝写入 | 便携模式要求程序目录可写；请把整个目录放到可写文件夹或 U 盘后重试（日志有原因） |
 | 构建失败提示找不到引用程序集 | 确认网络可访问 `NuGet.config` 中的国内镜像 |
 
 ### 📜 更新日志
@@ -139,7 +157,7 @@ youhou/
 
 ### 📄 许可证
 
-本项目暂未开源，仅限内部使用；后续随发布确定许可方式。将来随包分发的 Chromium 为 BSD 许可，按原许可附许可证文件。
+本项目暂未开源，仅限内部使用；后续随发布确定许可方式。随包分发的 Chromium 为 BSD 许可，发布时需附对应许可证文件。
 
 ---
 
@@ -147,11 +165,11 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M4** — config, sites/identities, script import with validation/backup, and generated MV3 extension synced at startup; the browser kernel is not bundled yet.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M5.1** — the portable Chromium kernel (161.0.8203.0) is integrated and real injection via MV3 `world: "MAIN"` has been verified; each site entry now gets its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
 
 ### Tech Stack
 
-WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium (planned) · Manifest V3 content scripts with `world: "MAIN"`.
+WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium 161.0.8203.0 · Manifest V3 content scripts with `world: "MAIN"`.
 
 ### Quick Start
 
@@ -162,8 +180,8 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 
 ### Data & Privacy
 
-All data stays in the program folder (or `%LOCALAPPDATA%\Youhou` when read-only). No telemetry, no uploads.
+All data stays inside the program folder, which makes the whole directory USB-portable. No fallback outside the folder, no telemetry, no uploads.
 
 ### License
 
-Internal use only for now; bundled Chromium (planned) remains BSD-licensed.
+Internal use only for now; the bundled Chromium remains BSD-licensed.

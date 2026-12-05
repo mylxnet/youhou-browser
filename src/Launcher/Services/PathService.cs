@@ -15,8 +15,6 @@ namespace YouhouApp.Services
         public string ExtScriptsDir { get; set; }
         public string LogsDir { get; set; }
         public string ChromiumDir { get; set; }
-        public bool UsedFallback { get; set; }
-        public string ProbeError { get; set; }
 
         public string ChromiumExe
         {
@@ -35,30 +33,26 @@ namespace YouhouApp.Services
         {
             string exeDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             string probeError;
-            string root = exeDir;
-
             if (!TryProbe(exeDir, out probeError))
             {
-                root = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Youhou");
+                throw new InvalidOperationException(
+                    "程序目录不可写，无法以便携模式运行。请把整个程序放到可写的文件夹或 U 盘后重试。\n" +
+                    "目录：" + exeDir + "\n原因：" + probeError);
             }
 
             var paths = new AppPaths
             {
-                Root = root,
-                UsedFallback = !string.Equals(root, exeDir, StringComparison.OrdinalIgnoreCase),
-                ProbeError = probeError
+                Root = exeDir
             };
 
-            paths.DataDir = Path.Combine(root, "data");
+            paths.DataDir = Path.Combine(paths.Root, "data");
             paths.ScriptsDir = Path.Combine(paths.DataDir, "scripts");
             paths.BackupDir = Path.Combine(paths.DataDir, "backup");
-            paths.ProfilesDir = Path.Combine(root, "profiles");
-            paths.ExtDir = Path.Combine(root, "ext");
+            paths.ProfilesDir = Path.Combine(paths.Root, "profiles");
+            paths.ExtDir = Path.Combine(paths.Root, "ext");
             paths.ExtScriptsDir = Path.Combine(paths.ExtDir, "scripts");
-            paths.LogsDir = Path.Combine(root, "logs");
-            paths.ChromiumDir = Path.Combine(root, "chromium");
+            paths.LogsDir = Path.Combine(paths.Root, "logs");
+            paths.ChromiumDir = Path.Combine(paths.Root, "chromium");
 
             EnsureDirectories(paths);
             return paths;
