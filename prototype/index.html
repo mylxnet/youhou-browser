@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>优猴桌面版 · 界面原型 v0.1.3</title>
+<style>
+  :root{
+    --bg:#f4f5f7;
+    --panel:#ffffff;
+    --line:#e4e5e9;
+    --text:#222327;
+    --muted:#8a8d94;
+    --accent:#2f6fed;
+    --accent-weak:#eef3ff;
+    --ok:#1f9d61;
+    --warn:#b26a00;
+    --err:#c0392b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:13px;color:var(--text);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .app{
+    position:relative;
+    width:960px;height:600px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    display:flex;flex-direction:column;
+    box-shadow:0 12px 40px rgba(0,0,0,.10);
+  }
+  header{
+    height:52px;flex:none;display:flex;align-items:center;
+    padding:0 16px;border-bottom:1px solid var(--line);
+  }
+  .brand{font-size:14px;font-weight:600;letter-spacing:.3px}
+  .ver{margin-left:8px;color:var(--muted);font-size:12px}
+  header .right{margin-left:auto;display:flex;align-items:center;gap:14px}
+  .author{color:var(--muted);font-size:12px}
+  .btn{
+    height:30px;padding:0 14px;border:1px solid var(--line);background:#fff;
+    border-radius:6px;font-size:13px;color:var(--text);cursor:pointer;
+    font-family:inherit;
+  }
+  .btn:hover{background:#f7f8fa}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#2a63d4}
+  .btn:disabled{opacity:.45;cursor:default}
+  .idsel{
+    height:30px;border:1px solid var(--line);border-radius:6px;background:#fff;
+    font-size:13px;color:var(--text);padding:0 8px;font-family:inherit;cursor:pointer;
+  }
+  main{flex:1;display:flex;min-height:0}
+  aside{
+    width:228px;flex:none;border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0;
+  }
+  .aside-head{
+    height:44px;flex:none;display:flex;align-items:center;
+    padding:0 10px 0 12px;gap:4px;
+  }
+  .tab{
+    height:26px;padding:0 10px;border:none;background:transparent;border-radius:5px;
+    font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit;
+  }
+  .tab:hover{background:#f4f5f7;color:var(--text)}
+  .tab.active{background:var(--accent-weak);color:var(--accent)}
+  .aside-head .act{
+    margin-left:auto;width:24px;height:24px;border:none;background:transparent;
+    font-size:17px;line-height:1;color:var(--muted);cursor:pointer;border-radius:4px;
+  }
+  .aside-head .act:hover{background:#f1f2f4;color:var(--text)}
+  .list{flex:1;overflow:auto;padding:0 8px 8px}
+  .item{
+    padding:9px 10px;border-radius:6px;cursor:pointer;display:flex;
+    align-items:center;gap:8px;
+  }
+  .item:hover{background:#f6f7f9}
+  .item.active{background:var(--accent-weak)}
+  .item .dot{width:7px;height:7px;border-radius:50%;background:#cfd2d8;flex:none}
+  .item.active .dot{background:var(--accent)}
+  .item .dot.on{background:var(--ok)}
+  .item .dot.off{background:#c9ccd2}
+  .item .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .item .badge{
+    flex:none;font-size:11px;color:var(--warn);background:#fdf3e6;
+    padding:1px 5px;border-radius:4px;
+  }
+  .aside-foot{
+    flex:none;border-top:1px solid var(--line);padding:8px 12px;
+    color:var(--muted);font-size:12px;display:flex;align-items:center;gap:6px;
+  }
+  section{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+  .view{flex:1;display:flex;flex-direction:column;min-height:0}
+  .view.hidden{display:none}
+  .addr{
+    flex:none;display:flex;align-items:center;gap:10px;
+    padding:14px 16px;border-bottom:1px solid var(--line);
+  }
+  .addr input{
+    flex:1;height:32px;border:1px solid var(--line);border-radius:6px;
+    padding:0 10px;font-size:13px;color:var(--text);background:#fbfbfc;
+    font-family:Consolas,"Cascadia Mono",monospace;
+  }
+  .meta{
+    flex:none;display:flex;flex-wrap:wrap;gap:18px;padding:8px 16px;color:var(--muted);
+    font-size:12px;border-bottom:1px solid var(--line);
+  }
+  .meta b{color:var(--text);font-weight:500}
+  .ss{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f1f2f4}
+  .ss:last-child{border-bottom:none}
+  .ss .idx{width:18px;flex:none;color:var(--muted);font-family:Consolas,monospace;font-size:12px}
+  .ss .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ss .ra{color:var(--muted);font-size:12px;font-family:Consolas,monospace}
+  .ss .empty{color:var(--muted);padding:6px 0}
+  .tag{
+    display:inline-block;padding:1px 7px;border-radius:4px;background:#f1f2f4;color:#55585e;
+    font-family:Consolas,monospace;font-size:11px;
+  }
+  .tag.ok{background:#eaf6f0;color:var(--ok)}
+  .tag.warn{background:#fdf3e6;color:var(--warn)}
+  .tag.err{background:#fbeceb;color:var(--err)}
+  .logs{
+    flex:1;overflow:auto;padding:12px 16px;background:#fafbfc;
+    font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:1.7;
+  }
+  .log{display:flex;gap:10px;white-space:pre-wrap;word-break:break-all}
+  .log time{color:#9aa0a8;flex:none}
+  .log .ok{color:var(--ok)}
+  .log .warn{color:var(--warn)}
+  .log .err{color:var(--err)}
+  .script-body{flex:1;overflow:auto;padding:16px}
+  .script-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}
+  .script-head h2{font-size:15px;font-weight:600}
+  .script-head .sub{color:var(--muted);font-size:12px;margin-top:4px}
+  .script-head .actions{margin-left:auto;display:flex;gap:8px}
+  .banner{
+    display:none;align-items:center;gap:10px;margin:12px 16px 0;
+    padding:9px 12px;border-radius:6px;background:#fdf3e6;color:#8a5200;font-size:12px;
+  }
+  .banner.show{display:flex}
+  .banner .btn{height:26px;padding:0 10px;margin-left:auto;background:#fff}
+  .kv{
+    margin-top:16px;border-top:1px solid var(--line);
+  }
+  .kv .r{display:flex;gap:16px;padding:9px 0;border-bottom:1px solid #f1f2f4}
+  .kv .k{width:88px;flex:none;color:var(--muted)}
+  .kv .v{flex:1;min-width:0;font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;word-break:break-all}
+  .grants{margin-top:18px}
+  .grants h3{font-size:12px;color:var(--muted);font-weight:500;margin-bottom:2px}
+  .grant{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid #f1f2f4}
+  .grant .n{font-family:Consolas,monospace;font-size:12px}
+  .grant .s{margin-left:auto;font-size:12px}
+  .hintbar{
+    margin-top:18px;color:var(--muted);font-size:12px;line-height:1.7;
+    border-top:1px solid var(--line);padding-top:12px;
+  }
+  footer{
+    height:32px;flex:none;border-top:1px solid var(--line);
+    display:flex;align-items:center;gap:16px;padding:0 16px;
+    color:var(--muted);font-size:12px;background:#fcfcfd;
+  }
+  footer .state{margin-left:auto;display:flex;align-items:center;gap:6px}
+  footer .pulse{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .mask{
+    position:absolute;inset:0;background:rgba(20,22,26,.28);
+    display:none;align-items:center;justify-content:center;border-radius:10px;z-index:20;
+  }
+  .mask.show{display:flex}
+  .dialog{
+    width:360px;background:#fff;border-radius:8px;border:1px solid var(--line);
+    padding:18px 20px 16px;box-shadow:0 18px 50px rgba(0,0,0,.18);
+  }
+  .dialog h3{font-size:14px;font-weight:600;margin-bottom:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:8px 0}
+  .row + .row{border-top:1px solid #f0f1f3}
+  .row label{color:var(--text)}
+  .row .hint{color:var(--muted);font-size:12px;margin-top:2px}
+  .switch{position:relative;width:36px;height:20px;flex:none}
+  .switch input{display:none}
+  .switch i{
+    position:absolute;inset:0;background:#d6d8dc;border-radius:20px;
+    transition:.15s;cursor:pointer;
+  }
+  .switch i::after{
+    content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;
+    background:#fff;border-radius:50%;transition:.15s;
+  }
+  .switch input:checked + i{background:var(--accent)}
+  .switch input:checked + i::after{left:18px}
+  .dialog .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+  .drop{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(47,111,237,.06);border:2px dashed var(--accent);border-radius:10px;
+    color:var(--accent);font-size:14px;z-index:15;pointer-events:none;
+  }
+  .drop.show{display:flex}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#d9dbe0;border-radius:6px;border:2px solid #fff}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <span class="brand">优猴桌面版</span>
+    <span class="ver">v0.1.3</span>
+    <div class="right">
+      <span class="author">by Mr lin</span>
+      <select class="idsel" id="identity" title="新增站点默认身份">
+        <option value="default">身份：默认</option>
+        <option value="admin">身份：管理员</option>
+        <option value="clerk">身份：经办人</option>
+      </select>
+      <button class="btn" id="btnSettings">设置</button>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <div class="aside-head">
+        <button class="tab active" data-view="sites">站点</button>
+        <button class="tab" data-view="scripts">脚本</button>
+        <button class="act" id="btnAct" title="新增">+</button>
+      </div>
+      <div class="list" id="list"></div>
+      <div class="aside-foot">
+        <span>内核</span>
+        <span style="font-family:Consolas,monospace" id="coreVer">Chromium 1xx</span>
+      </div>
+    </aside>
+
+    <section>
+      <div class="view" id="siteView">
+        <div class="addr">
+          <input id="url" readonly value="">
+          <button class="btn primary" id="btnOpen">打开</button>
+        </div>
+        <div class="meta" id="siteMeta"></div>
+        <div class="logs" id="logs"></div>
+      </div>
+
+      <div class="view hidden" id="scriptView">
+        <div class="banner" id="pendingBar">
+          <span>脚本已导入或更新，浏览器启动后生效。</span>
+          <button class="btn" id="btnRestart">立即重启</button>
+        </div>
+        <div class="script-body" id="scriptBody"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span id="statusText">就绪</span>
+    <span style="color:#c7c9ce">|</span>
+    <a href="javascript:void 0" style="color:inherit;text-decoration:none" onclick="log('已打开数据目录：%LOCALAPPDATA%\\Youhou\\profile')">打开数据目录</a>
+    <div class="state"><span class="pulse"></span><span id="stateText">未启动</span></div>
+  </footer>
+
+  <div class="drop" id="dropMask">松开导入 .user.js 或油猴导出 zip</div>
+
+  <div class="mask" id="mask">
+    <div class="dialog">
+      <h3>设置</h3>
+      <div class="row">
+        <div>
+          <label>允许自签证书</label>
+          <div class="hint">内网 https 使用自签证书时开启</div>
+        </div>
+        <span class="switch"><input type="checkbox" id="swCert" checked><i></i></span>
+      </div>
+      <div class="row">
+        <label>清除缓存</label>
+        <button class="btn" onclick="log('缓存目录已清空（profile 保留登录态）')">清除</button>
+      </div>
+      <div class="foot">
+        <button class="btn" id="btnCloseSettings">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept=".js,.zip" hidden>
+</div>
+
+<script>
+const sites = [
+  { name: "户籍查询系统", url: "http://10.0.0.10/", identity: "default" },
+  { name: "党建考试 · 账号A", url: "https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do?courseId=1246&gradeId=15", identity: "default" },
+  { name: "党建考试 · 账号B", url: "https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do?courseId=1246&gradeId=15", identity: "admin" },
+  { name: "业务系统（待定）", url: "https://192.168.1.20:8443/", identity: "clerk" }
+];
+
+const scripts = [
+  {
+    name: "gkexam 自动答题 1246-1340", version: "0.8.1", file: "gkexam-1246-1340.user.js",
+    matches: ["https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*", "http://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*"],
+    runAt: "document-idle", enabled: true, pending: false, size: "51.5 KB", imported: "2026-12-05 22:20",
+    grants: [{ n: "@grant none", s: "ok", t: "无需适配" }], requires: []
+  },
+  {
+    name: "gkexam 辅助工具栏", version: "0.2.0", file: "gkexam-tools.user.js",
+    matches: ["https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*"],
+    runAt: "document-idle", enabled: true, pending: false, size: "6.2 KB", imported: "2026-12-05 22:20",
+    grants: [{ n: "@grant none", s: "ok", t: "无需适配" }], requires: []
+  },
+  {
+    name: "户籍查询助手", version: "1.2.0", file: "youhou.user.js",
+    matches: ["http://10.0.0.10/*"], runAt: "document-idle",
+    enabled: true, pending: false, size: "18.4 KB", imported: "2026-12-05 15:20",
+    grants: [
+      { n: "GM_xmlhttpRequest", s: "ok", t: "支持" },
+      { n: "GM_setValue / GM_getValue", s: "ok", t: "支持" }
+    ],
+    requires: []
+  }
+];
+
+const $ = (id) => document.getElementById(id);
+let view = "sites";
+let curSite = 0;
+let curScript = 0;
+let running = false;
+const runningIds = new Set();
+
+function identityName(id){
+  const opt = [...$("identity").options].find(o => o.value === id);
+  return opt ? opt.textContent.replace(/^身份：/, "") : id;
+}
+
+function updateState(){
+  $("stateText").textContent = runningIds.size
+    ? "运行中：" + [...runningIds].map(identityName).join("、")
+    : "未启动";
+}
+
+function fmt(d){
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+function log(msg, cls){
+  const div = document.createElement("div");
+  div.className = "log";
+  div.innerHTML = `<time>${fmt(new Date())}</time><span class="${cls || ""}">${msg}</span>`;
+  $("logs").appendChild(div);
+  $("logs").scrollTop = $("logs").scrollHeight;
+}
+
+function renderList(){
+  const el = $("list");
+  el.innerHTML = "";
+  if (view === "sites"){
+    sites.forEach((s, i) => {
+      const d = document.createElement("div");
+      d.className = "item" + (i === curSite ? " active" : "");
+      d.innerHTML = `<span class="dot${runningIds.has(s.identity) ? " on" : ""}"></span>
+        <span class="name">${s.name}</span>
+        <span class="badge">${identityName(s.identity)}</span>`;
+      d.onclick = () => { curSite = i; renderList(); renderSite(); };
+      el.appendChild(d);
+    });
+  } else {
+    scripts.forEach((s, i) => {
+      const d = document.createElement("div");
+      d.className = "item" + (i === curScript ? " active" : "");
+      d.innerHTML = `<span class="dot ${s.enabled ? "on" : "off"}"></span>
+        <span class="name">${s.name}</span>
+        ${s.pending ? '<span class="badge">待生效</span>' : ""}`;
+      d.onclick = () => { curScript = i; renderList(); renderScript(); };
+      el.appendChild(d);
+    });
+  }
+}
+
+function renderSite(){
+  const s = sites[curSite];
+  $("url").value = s.url;
+  $("siteMeta").innerHTML =
+    `<span>以「<b>${identityName(s.identity)}</b>」身份打开 · profiles/${s.identity}</span>` +
+    `<span>同网址多入口互不影响；脚本按 <b>@match</b> 自动注入</span>`;
+}
+
+function renderScript(){
+  const s = scripts[curScript];
+  if (!s){
+    $("scriptBody").innerHTML = '<div style="color:#8a8d94">还没有脚本。点左上角「+」或把 .user.js 拖进窗口。</div>';
+    $("pendingBar").classList.remove("show");
+    return;
+  }
+  $("pendingBar").classList.toggle("show", s.pending);
+  const grants = s.grants.map(g =>
+    `<div class="grant"><span class="n">${g.n}</span>
+      <span class="s tag ${g.s === "ok" ? "ok" : g.s === "warn" ? "warn" : "err"}">${g.t}</span></div>`
+  ).join("");
+  const req = s.requires.length
+    ? `<div class="grant"><span class="n">@require ${s.requires.join(", ")}</span>
+       <span class="s tag warn">需本地化</span></div>`
+    : "";
+  $("scriptBody").innerHTML = `
+    <div class="script-head">
+      <div>
+        <h2>${s.name}</h2>
+        <div class="sub">版本 ${s.version} · ${s.file} · ${s.size}</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnToggle">${s.enabled ? "禁用" : "启用"}</button>
+        <button class="btn" id="btnFolder">打开所在文件夹</button>
+        <button class="btn" id="btnDelete">删除</button>
+      </div>
+    </div>
+    <div class="kv">
+      <div class="r"><span class="k">匹配站点</span><span class="v">${s.matches.join("<br>")}</span></div>
+      <div class="r"><span class="k">导入顺序</span><span class="v">第 ${curScript + 1} 个（同站点多脚本按此顺序执行）</span></div>
+      <div class="r"><span class="k">注入时机</span><span class="v">${s.runAt}</span></div>
+      <div class="r"><span class="k">导入时间</span><span class="v">${s.imported}</span></div>
+      <div class="r"><span class="k">状态</span><span class="v">${s.enabled ? "已启用" : "已禁用"}${s.pending ? " · 待重启生效" : ""}</span></div>
+    </div>
+    <div class="grants">
+      <h3>脚本权限（@grant）</h3>
+      ${grants}
+      ${req}
+    </div>
+    <div class="hintbar">
+      导入的脚本拥有与浏览器扩展同等的权限，仅导入可信来源的脚本。<br>
+      脚本库位于程序目录 data\\scripts，覆盖前自动备份最近 3 个版本。
+    </div>`;
+
+  $("btnToggle").onclick = () => {
+    s.enabled = !s.enabled;
+    s.pending = true;
+    log(`脚本「${s.name}」${s.enabled ? "启用" : "禁用"}，重启后生效`, "warn");
+    renderList(); renderScript(); renderSite();
+  };
+  $("btnFolder").onclick = () => log(`已打开：data\\scripts\\${s.file}`);
+  $("btnDelete").onclick = () => {
+    if (!confirm(`删除脚本「${s.name}」？文件会移入 backup/deleted。`)) return;
+    scripts.splice(curScript, 1);
+    curScript = Math.max(0, curScript - 1);
+    log(`脚本「${s.name}」已删除，文件已移入 backup/deleted`, "warn");
+    renderList(); renderScript(); renderSite();
+  };
+}
+
+function switchView(v){
+  view = v;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.view === v));
+  $("siteView").classList.toggle("hidden", v !== "sites");
+  $("scriptView").classList.toggle("hidden", v !== "scripts");
+  $("btnOpen").style.display = v === "sites" ? "" : "none";
+  $("btnAct").title = v === "sites" ? "新增站点" : "导入脚本";
+  renderList();
+  if (v === "sites") renderSite(); else renderScript();
+}
+
+const steps = [
+  "校验内核与扩展",
+  "启动 Chromium · 独立 profile",
+  "同步脚本库 1 个文件",
+  "加载扩展 · 注册内容脚本",
+  "打开页面",
+  "脚本注入完成"
+];
+
+function openSite(){
+  if (running) return;
+  running = true;
+  $("btnOpen").disabled = true;
+  $("statusText").textContent = "正在启动";
+  const s = sites[curSite];
+  const id = s.identity;
+  const fresh = !runningIds.has(id);
+  runningIds.add(id);
+  updateState();
+  const list = steps.slice();
+  list[2] = `同步脚本库 ${scripts.filter(x => x.enabled).length} 个文件`;
+  log(`打开 ${s.name} → ${s.url}`);
+  log(`站点绑定身份 ${identityName(id)}：profiles/${id}${fresh ? "，新进程启动" : "，复用已有进程，登录态共享"}`, fresh ? "" : "warn");
+  let i = 0;
+  const timer = setInterval(() => {
+    if (i < list.length){
+      log(list[i], i === list.length - 1 ? "ok" : "");
+      i++;
+      return;
+    }
+    clearInterval(timer);
+    running = false;
+    $("btnOpen").disabled = false;
+    updateState();
+    $("statusText").textContent = "就绪";
+    log("内核窗口已就绪（此原型不真正启动浏览器）", "warn");
+  }, 380);
+}
+
+const SUPPORTED_GRANTS = new Set([
+  "GM_xmlhttpRequest", "GM_setValue", "GM_getValue", "GM_deleteValue", "GM_listValues",
+  "GM_addStyle", "GM_registerMenuCommand", "GM_unregisterMenuCommand", "GM_openInTab",
+  "GM_download", "GM_setClipboard", "GM_notification", "GM_info", "unsafeWindow"
+]);
+
+function parseUserScript(text){
+  const hm = text.match(/\/\/\s*==UserScript==([\s\S]*?)\/\/\s*==\/UserScript==/);
+  if (!hm) return { ok: false, error: "缺少 UserScript 头部" };
+  const all = (key) => {
+    const re = new RegExp("^\\s*//\\s*@" + key + "\\s+(.+?)\\s*$", "gm");
+    return [...hm[1].matchAll(re)].map(m => m[1]);
+  };
+  const name = all("name")[0];
+  if (!name) return { ok: false, error: "缺少 @name" };
+  const matches = all("match").concat(all("include"));
+  if (!matches.length) return { ok: false, error: "缺少 @match / @include，脚本不会在任何页面生效" };
+  const rawGrants = all("grant");
+  let grants;
+  if (!rawGrants.length || rawGrants.includes("none")) {
+    grants = [{ n: "@grant none", s: "ok", t: "无需适配" }];
+  } else {
+    grants = rawGrants.map(g => SUPPORTED_GRANTS.has(g)
+      ? { n: g, s: "ok", t: "支持" }
+      : { n: g, s: "warn", t: "暂不支持" });
+  }
+  return {
+    ok: true,
+    name,
+    version: all("version")[0] || "0.0.0",
+    matches,
+    grants,
+    requires: all("require"),
+    runAt: all("run-at")[0] || "document-idle"
+  };
+}
+
+function safeFileName(fn){
+  return fn.replace(/\.(user\.js|js|zip)$/i, "")
+    .replace(/\s*\(\d+\)\s*$/, "")
+    .replace(/[^\w\u4e00-\u9fa5.-]+/g, "-")
+    .replace(/^-+|-+$/g, "") + ".user.js";
+}
+
+function importText(text, fname, bytes){
+  const r = parseUserScript(text);
+  if (!r.ok){
+    log(`导入失败：${fname} — ${r.error}`, "err");
+    alert(`导入失败：${r.error}`);
+    return;
+  }
+  const idx = scripts.findIndex(s => s.name === r.name);
+  if (idx >= 0){
+    const old = scripts[idx];
+    if (!confirm(`已存在同名脚本「${r.name}」（v${old.version}）。\n覆盖为 v${r.version}？`)){
+      log(`已取消导入：${fname}`, "warn");
+      return;
+    }
+    scripts.splice(idx, 1);
+  }
+  const item = {
+    name: r.name, version: r.version, file: safeFileName(fname),
+    matches: r.matches, runAt: r.runAt,
+    enabled: true, pending: true,
+    size: bytes ? (bytes / 1024).toFixed(1) + " KB" : "—",
+    imported: "刚刚", grants: r.grants, requires: r.requires
+  };
+  scripts.unshift(item);
+  curScript = 0;
+  switchView("scripts");
+  log(`已导入 ${fname}：v${r.version}，匹配 ${r.matches.length} 条，` +
+      (r.grants[0].n === "@grant none" ? "无 GM 依赖" : `GM 接口 ${r.grants.length} 项`), "ok");
+  log("脚本已入库，打开匹配页面时自动生效；无需配置站点", "ok");
+  if (r.requires.length) log(`注意：${r.requires.length} 个 @require 外链离线不可用，需本地化`, "warn");
+  $("statusText").textContent = "有改动待生效";
+}
+
+function importFile(file){
+  const fname = file.name || "未知文件";
+  if (/\.zip$/i.test(fname)){
+    log("zip 批量导入在正式版实现；原型请解压后拖入单个 .user.js", "warn");
+    return;
+  }
+  file.text()
+    .then(text => importText(text, fname, file.size))
+    .catch(e => log("读取文件失败：" + e.message, "err"));
+}
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => switchView(t.dataset.view));
+$("btnAct").onclick = () => {
+  if (view === "sites") log("新增站点：名称、地址、绑定身份（正式版弹窗）", "warn");
+  else $("fileInput").click();
+};
+$("btnOpen").onclick = openSite;
+$("btnRestart").onclick = () => {
+  scripts.forEach(s => s.pending = false);
+  $("statusText").textContent = "就绪";
+  log("已重启浏览器内核，脚本已生效", "ok");
+  renderList(); renderScript();
+};
+$("fileInput").onchange = (e) => {
+  const f = e.target.files[0];
+  if (f) importFile(f);
+  e.target.value = "";
+};
+$("btnSettings").onclick = () => $("mask").classList.add("show");
+$("btnCloseSettings").onclick = () => $("mask").classList.remove("show");
+$("mask").onclick = (e) => { if (e.target === $("mask")) $("mask").classList.remove("show"); };
+$("swCert").onchange = (e) => log(`自签证书策略：${e.target.checked ? "允许" : "拦截"}`);
+$("identity").onchange = () => {
+  const id = $("identity").value;
+  log(`新增站点默认身份：${identityName(id)}；已建站点仍按各自绑定身份打开`);
+};
+
+let dragDepth = 0;
+document.addEventListener("dragenter", (e) => {
+  if (!e.dataTransfer || !e.dataTransfer.types.includes("Files")) return;
+  dragDepth++; $("dropMask").classList.add("show");
+});
+document.addEventListener("dragleave", () => {
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (!dragDepth) $("dropMask").classList.remove("show");
+});
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dragDepth = 0; $("dropMask").classList.remove("show");
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) importFile(f);
+});
+
+const q = new URLSearchParams(location.search);
+const si = parseInt(q.get("site") || "-1", 10);
+if (si >= 0 && si < sites.length) curSite = si;
+if (q.get("run")) q.get("run").split(",").forEach(id => { if (id) runningIds.add(id); });
+
+renderList();
+renderSite();
+updateState();
+log("界面原型 · 仅用于确认布局与交互");
+log("站点各自绑定身份；同一网址可建多个入口，同时登录互不影响");
+
+if (q.get("view") === "scripts") switchView("scripts");
+if (q.get("demo") === "fetch" && q.get("src")){
+  fetch(q.get("src")).then(r => r.text())
+    .then(t => importText(t, q.get("src").split("/").pop(), new TextEncoder().encode(t).length))
+    .catch(e => log("演示加载失败：" + e.message, "err"));
+}
+</script>
+</body>
+</html>

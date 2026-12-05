@@ -1,0 +1,557 @@
+# 优猴桌面版 技术方案
+
+> 版本：v0.1.3（M1 已实施） · 作者：by Mr lin · 日期：2026-12-05
+> 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
+
+---
+
+## 一、目标与范围
+
+### 1.1 本版本（v1）交付
+
+- Windows 10/11 桌面程序，绿色目录，离线可用，免管理员；
+- 自带开源 Chromium 内核，扩展以 `world: "MAIN"` 注入脚本；
+- 目标机使用者可导入/更新/禁用/删除 `.user.js`；
+- 支持多身份档案，同站点可同时登录不同账号；
+- 站点入口、实时日志、单实例启动器。
+
+### 1.2 v1 不做
+
+| 项 | 原因 | 后续 |
+|---|---|---|
+| `GM_*` 接口适配 | 首个脚本 `@grant none`；适配层需隔离世界 + 消息桥，单独排期 | v2 |
+| `@require` 本地化 | 需要文件选择与多文件按序注入 | v2 |
+| 油猴 zip 批量导入 | 需要 zip 解压与逐条确认交互 | v2 |
+| 商店/组策略分发 | 与离线自带内核路线冲突 | 不做 |
+| 云同步、自动更新 | 内网环境默认不联网 | 不做 |
+
+## 二、总体架构
+
+```
+┌────────────────────────── 启动器（WPF / net48） ──────────────────────────┐
+│  MainWindow + MainViewModel                                                │
+│  ┌────────────┬────────────┬────────────┬────────────┬─────────────────┐  │
+│  │ ConfigSvc  │ ImportSvc  │ LibrarySvc │ ManifestSvc│ ProcessRegistry │  │
+│  │ 配置读写    │ 校验/落盘   │ 库/同步     │ 生成清单    │ 进程跟踪/收口     │  │
+│  └─────┬──────┴─────┬──────┴─────┬──────┴─────┬──────┴────────┬────────┘  │
+│        │            │            │            │               │           │
+│   config.json   data/scripts   ext/scripts   ext/manifest.json  chromium.exe│
+└────────┼────────────┼────────────┼────────────┼───────────────┼───────────┘
+         │            │            │            │               │
+         └────────────┴────────────┴────────────┴───────────────┘
+                         文件系统（程序目录，全离线）
+
+Chromium 进程 × N（每个身份一个）
+  --user-data-dir="profiles/<id>"
+  --load-extension="ext"
+  --disable-extensions-except="ext"
+```
+
+设计原则：
+
+1. **单一写者**：只有启动器写配置文件、脚本库、manifest；浏览器只读；
+2. **派生目录可重建**：`ext/scripts` 与 `ext/manifest.json` 每次启动由脚本库重新生成，坏了可删；
+3. **源与产物分离**：`data/scripts` 是源，`ext/scripts` 是产物；
+4. **不执行用户脚本**：启动器只解析、存储、排版，脚本只在 Chromium 中运行。
+
+## 三、技术栈与版本基线
+
+| 项 | 选择 | 约束 |
+|---|---|---|
+| 操作系统 | Windows 10 1903+ / Windows 11 | 目标机办公环境 |
+| 运行时 | .NET Framework 4.8 | 系统自带，免安装 |
+| 语言 | C# 7.3 | net48 默认支持上限附近，避免新语法 |
+| UI | WPF | 原生窗口、DPI 支持、无第三方 UI 库 |
+| 内核 | 开源 Chromium 稳定构建 | 版本 ≥ 111（manifest `world: "MAIN"`），锁版本 + SHA256 |
+| 扩展 | Manifest V3 | 最小权限，无远程代码 |
+| 构建 | .NET SDK 8 + ReferenceAssemblies 包；PowerShell 7 打包 | 国内 NuGet 镜像 |
+| 安装形态 | 免安装目录（zip） | 不用 MSI，不做自注册 |
+
+构建说明：net48 不支持单文件发布，启动器 exe 为普通文件（约 200–500 KB），随目录分发；「免装依赖」由系统自带 Framework 满足。
+
+## 四、工程结构
+
+```
+youhou/
+├─ src/Launcher/
+│   ├─ Launcher.csproj            net48 + UseWPF
+│   ├─ app.manifest               PerMonitorV2 DPI
+│   ├─ App.xaml / App.xaml.cs     单实例、全局异常
+│   ├─ MainWindow.xaml(.cs)       主界面
+│   ├─ Models/
+│   │   ├─ AppConfig.cs           配置根
+│   │   ├─ IdentityEntry.cs
+│   │   ├─ ScriptEntry.cs
+│   │   ├─ SiteEntry.cs
+│   │   ├─ ParseResult.cs
+│   │   └─ LogItem.cs
+│   ├─ Services/
+│   │   ├─ PathService.cs         路径与可写性探测
+│   │   ├─ ConfigService.cs       加载/保存/损坏恢复
+│   │   ├─ UserscriptParser.cs    头部解析与校验
+│   │   ├─ ImportService.cs       冲突、备份、落盘、待生效
+│   │   ├─ ScriptLibraryService.cs 源库→ext 同步
+│   │   ├─ ManifestService.cs     生成 manifest
+│   │   ├─ IdentityService.cs     身份 CRUD
+│   │   ├─ BrowserLauncher.cs     参数拼装、进程启动
+│   │   ├─ ProcessRegistry.cs     进程跟踪与统一关闭
+│   │   └─ LogService.cs          文件日志 + UI 环形缓冲
+│   ├─ ViewModels/MainViewModel.cs
+│   └─ Assets/app.ico
+├─ ext/
+│   ├─ manifest.json              运行时生成（不入 git）
+│   ├─ manifest.template.json     固定字段模板
+│   └─ scripts/                   运行时同步（不入 git）
+├─ data/                          用户数据（不入 git）
+│   ├─ scripts/
+│   ├─ backup/scripts/<sha8>/
+│   └─ backup/deleted/
+├─ profiles/<id>/                 浏览器用户目录（不入 git）
+├─ chromium/                      便携内核（不入 git）
+├─ tools/kernel.json              内核版本、下载源、SHA256
+├─ scripts/
+│   ├─ fetch-kernel.ps1
+│   ├─ build.ps1
+│   └─ package.ps1
+├─ test/ConsoleTests/             零依赖解析/排序测试
+├─ prototype/                     界面原型
+├─ doc/
+└─ config.json                    运行时生成，随包可带默认值
+```
+
+## 五、数据与配置
+
+### 5.1 config.json（v3）
+
+```json
+{
+  "version": 3,
+  "identities": [
+    { "id": "default", "name": "默认", "note": "" },
+    { "id": "admin",   "name": "管理员", "note": "第二账号" }
+  ],
+  "scripts": [
+    {
+      "name": "gkexam 自动答题 1246-1340",
+      "version": "0.8.1",
+      "file": "s_9f3a1c2d.user.js",
+      "matches": [
+        "https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*",
+        "http://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*"
+      ],
+      "runAt": "document-idle",
+      "order": 1,
+      "enabled": true,
+      "sha256": "9f3a1c2d...",
+      "size": 52778,
+      "importedAt": "2026-12-05T22:20:00+08:00",
+      "sourceFile": "gkexam-1246-1340 (1).user.js",
+      "grants": ["none"],
+      "requires": []
+    }
+  ],
+  "sites": [
+    {
+      "name": "党建考试 · 账号A",
+      "url": "https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do?courseId=1246&gradeId=15",
+      "identityId": "default"
+    },
+    {
+      "name": "党建考试 · 账号B",
+      "url": "https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do?courseId=1246&gradeId=15",
+      "identityId": "admin"
+    }
+  ],
+  "cert": { "allowSelfSigned": true, "spkiHashes": [] },
+  "settings": { "lastIdentity": "default", "logKeepDays": 7 }
+}
+```
+
+字段约束：
+
+| 字段 | 规则 |
+|---|---|
+| `identities[].id` | `^[a-z0-9_-]{1,32}$`，ASCII；目录 `profiles/<id>` |
+| `scripts[].file` | `s_<sha256前8位>.user.js`，由内容哈希生成 |
+| `scripts[].order` | 递增整数，导入顺序；同 run-at 内排序依据 |
+| `scripts[].matches` | 仅接受 Chrome match pattern，不接受正则 `@include` |
+| 所有时间 | ISO 8601 带时区 |
+| `sites[]` | 用户自行添加的快捷入口（名称 + 地址 + `identityId`），与脚本无绑定；脚本生效只看 `matches` |
+| `sites[].identityId` | 必填，引用 `identities[].id`；同网址可建多条、绑定不同身份 |
+
+### 5.2 读写策略
+
+- 保存配置：写 `config.json.tmp` → `File.Replace` 覆盖，保留 `config.json.bak`；
+- 配置损坏：自动改名 `config.corrupt-<时间戳>.json`，用默认配置启动并在日志中告警；
+- 路径可写性：启动时在程序目录写探针文件；失败则整体切到 `%LOCALAPPDATA%\Youhou\`；
+- 所有相对路径以程序目录为基准，运行时转绝对路径。
+
+## 六、核心模块设计
+
+### 6.1 UserscriptParser
+
+**输入**：文件字节 + 原始文件名；**输出**：`ParseResult`（成功条目或错误码）。
+
+处理步骤：
+
+1. 大小检查：`> 2 MB` → `E-IMP-006`；
+2. 编码检查：存在 `EF BB BF` → `E-IMP-007`（要求 UTF-8 无 BOM）；
+3. 解码：严格 UTF-8，失败 → `E-IMP-008`；
+4. 截取 `// ==UserScript==` 到 `// ==/UserScript==`，缺失 → `E-IMP-001`；
+5. 逐行提取 `@key value`，支持多值（match/include/grant/require）；
+6. 必填：`@name`、至少一条 `@match`/`@include`；
+7. `@match` 只接受 `http/https` 通配模式；`@include` 若是 `/正则/` 形式 → `E-IMP-010`；
+8. `@grant`：仅允许缺省或 `none`，否则 `E-IMP-011` 并列出接口名；
+9. `@require`：非空 → `E-IMP-012`（v1 不支持）；
+10. `@run-at`：`document-start|document-end|document-idle`，缺省 `document-idle`；
+11. 版本：提取 `@version`，缺失按 `0.0.0`；
+12. 计算 SHA256，生成 `file = s_<sha8>.user.js`。
+
+版本比较：按 `.` 切分、逐段数值比较，非数字段按字符串比较；用于同名脚本的新旧判断。
+
+`@run-at` → manifest `run_at`：
+
+| 油猴 | manifest |
+|---|---|
+| document-start | document_start |
+| document-end | document_end |
+| document-idle（缺省） | document_idle |
+
+### 6.2 ImportService
+
+```
+导入请求（文件/拖拽）
+  → 读字节 → Parser → 失败则提示错误码，不落盘
+  → 同名冲突：@name 相同
+       新版本更高 → 提示"更新"
+       相同或更低 → 覆盖 / 另存 / 取消
+  → 覆盖前：旧文件复制到 data/backup/scripts/<旧sha8>/<时间戳>.user.js
+  → 写入 data/scripts/s_<sha8>.user.js（原子写）
+  → 更新 config：追加或替换条目，order 取当前最大值+1
+  → 标记 pending=true，记录日志（时间、来源名、SHA256、匹配站点）
+  → 浏览器在运行 → 提示"重启生效"
+```
+
+备份保留：每个脚本目录保留最近 3 份，超出按时间删除最旧。
+
+### 6.3 ScriptLibraryService
+
+- `Sync(config)`：清空 `ext/scripts/` 下非当前集合文件，复制缺失或哈希变化的启用脚本；
+- 只在**启动前**执行；浏览器运行时不写 `ext/`，避免读到半成品；
+- 返回同步清单（文件数、字节数）供日志展示。
+
+### 6.4 ManifestService
+
+- 读取启用脚本，按 `@run-at` 优先级分组：`document_start` < `document_end` < `document_idle`；
+- 组内按 `order` 升序；
+- 每个脚本生成一条 `content_scripts`；`world` 规则见 §七；
+- 模板固定字段从 `manifest.template.json` 读取，写 `manifest.json.tmp` 后替换；
+- 扩展 `version` 固定 `1.0.0`（Manifest 版本只接受数字段，与应用版本解耦）。
+
+### 6.5 IdentityService
+
+| 操作 | 规则 |
+|---|---|
+| 创建 | 输入显示名，系统生成 `id`（如 `id_1a2b`）；创建目录 `profiles/<id>` |
+| 改名 | 只改 `name`，不改目录 |
+| 删除 | 先确认；被站点引用时要求先改绑或同时删除站点；`profiles/<id>` 移入 `data/backup/deleted-profiles/<id>-<时间戳>`，不物理删除 |
+| 默认 | 首次启动自动建 `default` |
+
+隔离：每个身份独立 `user-data-dir`，Cookie、localStorage、IndexedDB、缓存、`chrome.storage` 均随档案隔离；`ext/` 与 `config.json` 共享。
+
+### 6.6 BrowserLauncher 与 ProcessRegistry
+
+启动参数（每次一个身份一个进程）：
+
+```
+chromium.exe
+  --user-data-dir="<root>\profiles\<id>"
+  --load-extension="<root>\ext"
+  --disable-extensions-except="<root>\ext"
+  --no-first-run
+  --no-default-browser-check
+  --disable-sync
+  --lang=zh-CN
+  [--ignore-certificate-errors-spki-list=<hash1>,<hash2>]   // 可选
+  <startUrl>
+```
+
+- `ProcessStartInfo`: `UseShellExecute=false`，`WorkingDirectory=<root>`，参数逐个加引号；
+- 启动后记录 `identityId → rootPid`；`WaitForExit` 异步监听，退出码写日志；
+- 同身份再次启动：Chromium 自行复用现有实例，新进程快速退出，界面按"已复用"处理；
+- 关闭：先 `CloseMainWindow()`，等 3 秒；未退则 `taskkill /PID <pid> /T /F`；
+- 启动器退出时若有身份运行：弹确认「一并关闭 / 取消」，确认后逐个关闭并等待退出。
+
+### 6.7 ConfigService / LogService
+
+- `ConfigService`：加载、校验、迁移（`version` 字段）、原子保存、损坏恢复；
+- `LogService`：UI 环形缓冲 2000 条 + 文件日志 `logs/app-yyyyMMdd.log`；按 `logKeepDays` 清理；
+- 日志内容：操作、路径、进程参数（不含密码）、错误码、退出码。
+
+## 七、扩展设计
+
+### 7.1 manifest 生成示例（两个脚本同站点）
+
+```json
+{
+  "manifest_version": 3,
+  "name": "优猴脚本容器",
+  "version": "1.0.0",
+  "description": "离线注入用户导入的脚本",
+  "content_scripts": [
+    {
+      "matches": ["https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*",
+                  "http://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*"],
+      "js": ["scripts/s_9f3a1c2d.user.js"],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://gwypx.gsdj.gov.cn/gradeExam/gradeExamInfo.do*"],
+      "js": ["scripts/s_5b7c9e01.user.js"],
+      "run_at": "document_idle",
+      "world": "MAIN",
+      "all_frames": false
+    }
+  ]
+}
+```
+
+### 7.2 世界（world）策略
+
+| 脚本 `@grant` | 注入世界 | 说明 |
+|---|---|---|
+| 缺省 / `none` | `MAIN` | 与油猴 `@grant none` 等价，可用页面 `fetch`、`location` |
+| 其他 GM 接口 | `ISOLATED` + 适配层 | **v1 拒绝导入**；v2 实现 background 代发请求 |
+
+### 7.3 权限与安全
+
+- v1 权限为空 `"permissions": []`，不申请 `host_permissions`；
+- 不启用远程代码，脚本随包明文；
+- MAIN 世界脚本拿不到 `chrome.*` API，权限边界等同页面脚本，这是可接受的风险上限；
+- 导入界面固定提示「仅导入可信来源」，每次导入记录 SHA256。
+
+## 八、关键时序
+
+### 8.1 启动
+
+1. 互斥体检查，已有实例则 `SetForegroundWindow` 后退出；
+2. `PathService` 探测可写目录，确定 Root；
+3. `ConfigService.Load()`，异常走恢复流程；
+4. 校验 `chromium/`、`ext/manifest.template.json` 存在；
+5. `ScriptLibraryService.Sync()` → `ManifestService.Generate()`；
+6. 打开主窗口，恢复上次身份；
+7. 用户点「打开」→ 启动对应身份进程。
+
+### 8.2 导入（浏览器未运行）
+
+解析 → 校验 → 冲突处理 → 备份 → 写源库 → 更新配置 → pending → 日志。
+
+### 8.3 打开站点（按绑定身份）
+
+```
+用户打开站点条目
+  → 读取 site.identityId
+  → 该身份进程未运行：启动 chromium --user-data-dir=profiles/<id> <site.url>
+  → 该身份进程已运行：复用进程打开 URL（同身份共享登录态）
+  → 不影响其它身份的进程与窗口
+```
+
+同一网址建立两个站点条目、绑定两个身份，即得到两个独立浏览器进程；两者可同时登录不同账号，Cookie、localStorage、缓存互不干扰。绑定同一身份的两个条目共享登录态。
+
+### 8.4 导入（浏览器运行中）
+
+同上，但提示「待生效」；点「立即重启」：关闭该身份进程 → 重新 Sync+Generate → 重新启动。
+
+### 8.5 退出
+
+有运行中身份 → 确认 → 逐个关闭 → 保存配置 → 退出。
+
+## 九、并发与一致性
+
+| 风险 | 处理 |
+|---|---|
+| 双开启动器 | 命名互斥体 `Global\YouhouApp.Launcher` |
+| 配置写一半 | 临时文件 + `File.Replace` |
+| 浏览器读 manifest 时被改 | 只在启动前生成，运行期不写 |
+| 同身份双启动 | Chromium 自身复用；启动器记录"已运行" |
+| 导入与同步竞争 | 同步只在启动前；导入只写源库与配置 |
+| 进程残留 | 退出前统一关闭；记录 PID；启动时清理无效记录 |
+
+## 十、安全边界
+
+1. **不执行脚本**：启动器仅做文本解析与文件复制；
+2. **MAIN 世界**：脚本与页面同权，无法调用扩展 API；
+3. **可信来源**：固定提示 + SHA256 留痕，不做签名校验（内网自用）；
+4. **权限最小**：扩展 v1 零权限；
+5. **路径安全**：脚本文件名由哈希生成，不使用用户输入拼接路径；
+6. **日志**：不记录账号密码，只记录 URL 与操作。
+
+## 十一、错误处理矩阵
+
+| 场景 | 检测 | 提示 | 恢复 |
+|---|---|---|---|
+| 内核目录缺失 | 启动检查 | "缺少 chromium/，请重新解压完整包" | 阻止启动 |
+| manifest 模板缺失 | 启动检查 | 同上 | 阻止启动 |
+| 配置损坏 | 反序列化失败 | "配置已损坏，已备份并重建" | 自动恢复默认 |
+| 程序目录不可写 | 探针失败 | "已切换到用户目录" | 自动切 LocalAppData |
+| 脚本非 UTF-8 / 带 BOM | 解析 | 错误码与修正建议 | 拒绝导入 |
+| 缺 @match | 解析 | "脚本不会在任何页面生效" | 拒绝导入 |
+| 含 GM 接口 | 解析 | 列出接口名，"当前版本暂不支持" | 拒绝导入 |
+| 同名冲突 | 比对 | 更新/覆盖/另存/取消 | 用户选择 |
+| 备份失败 | IO 异常 | "未能备份旧版本，已取消覆盖" | 中止导入 |
+| 磁盘已满 | IO 异常 | "磁盘空间不足" | 中止操作 |
+| 档案被占用 | 启动异常/锁检测 | "该身份可能已在运行" | 提示复用或关闭 |
+| 内核异常退出 | 退出码 | 日志记录退出码 | 可重试 |
+| 启动器重复启动 | 互斥体 | 无提示，唤起窗口 | 自动 |
+
+错误码：`E-IMP-001` 头部缺失、`002` 名称缺失、`003` 匹配缺失、`006` 超大小、`007` BOM、`008` 非 UTF-8、`010` 正则 include、`011` GM 接口、`012` 外部 require、`020` 冲突取消、`021` 备份失败、`022` 写盘失败。
+
+## 十二、UI 规格
+
+- 窗口 960×600，最小 880×560，PerMonitorV2 DPI；
+- 布局：顶栏（名称、版本、作者、身份、设置）；左侧（站点/脚本切换 + 列表 + 内核版本）；右侧（地址栏/详情 + 日志）；底部（状态、数据目录、运行身份）；
+- 站点页：用户添加/编辑/删除站点（名称 + 地址 + 身份），列表项显示绑定身份；双击或按钮按绑定身份打开；不展示、不配置站点与脚本的绑定关系；
+- 状态：未启动 / 正在启动 / 就绪 / 有改动待生效；长操作按钮禁用；
+- 危险操作（删除脚本、删除身份、退出时关闭所有窗口）一律二次确认；
+- 版本号显示在署名之前：「vX.Y.Z · by Mr lin」；
+- 图标：`Assets/app.ico`，待提供。
+
+## 十三、构建与打包
+
+```powershell
+# 1. 拉内核（一次）
+pwsh scripts/fetch-kernel.ps1        # 按 tools/kernel.json 下载并校验 SHA256
+# 2. 构建启动器
+dotnet build src/Launcher/Launcher.csproj -c Release
+# 3. 组装目录
+#    launcher.exe + chromium/ + ext/ + config 默认 + README
+# 4. 打包
+pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
+```
+
+约束：
+
+- 二进制、内核、profile 不入 git；
+- 打包脚本与 `tools/kernel.json` 保留；
+- 交付包内启动器改名 `YouhouApp_v<版本>.exe`（开发构建仍为 `Launcher.exe`）；
+- 附件名 ASCII，版本号写入 exe 属性、界面、README、zip 名；
+- 内核升级：替换 `chromium/`，保留 `profiles/` 与 `data/`；
+- 需随包保留 Chromium 的 `LICENSES.chromium.html`。
+
+## 十四、测试方案
+
+### 14.1 单元测试（test/ConsoleTests，零依赖断言）
+
+| 用例 | 输入 | 预期 |
+|---|---|---|
+| 正常脚本 | gkexam 原文 | 6/6 通过，matches=2，runAt=document-idle |
+| 缺头部 | 普通 JS | E-IMP-001 |
+| 缺名称 | 无 @name | E-IMP-002 |
+| 缺匹配 | 无 @match | E-IMP-003 |
+| 含 GM 接口 | @grant GM_setValue | E-IMP-011 |
+| 外部 require | @require https://… | E-IMP-012 |
+| 正则 include | @include /^https:/ | E-IMP-010 |
+| 带 BOM | UTF-8 BOM | E-IMP-007 |
+| 超大文件 | 2.1 MB | E-IMP-006 |
+| 版本比较 | 0.8.1 vs 0.10.0 | 后者更高 |
+| 排序 | 两脚本不同 run-at | start 在 idle 前 |
+| manifest 生成 | 两脚本同站点 | 两条 content_scripts，顺序正确 |
+| 哈希命名 | 同一内容两次导入 | 文件同名、幂等 |
+
+命令：`dotnet run --project test/ConsoleTests -c Release`。
+
+### 14.2 集成测试（真实内核）
+
+| 用例 | 预期 |
+|---|---|
+| 启动一个身份打开 gkexam 页面 | 脚本面板出现，自动勾选 |
+| 两身份同时打开同站点 | 两个进程、两份 profile |
+| 同网址两个站点绑定不同身份 | 分别打开后两个进程同时在线，登录态互不影响 |
+| 同网址两个站点绑定同一身份 | 复用同一进程，共享登录态 |
+| 导入后重启生效 | 新脚本生效 |
+| 禁用脚本后重启 | 不再注入 |
+| 关闭启动器 | 所有内核退出 |
+
+### 14.3 人工验收（需真实账号）
+
+双账号同时在线、刷新/重启后各自保留、打印、断网运行、U 盘路径、中文与空格路径。
+
+## 十五、里程碑与工作量
+
+| 阶段 | 内容 | 人日 | 状态 |
+|---|---|---|---|
+| M1 | 工程骨架、路径、日志、单实例 | 1.5 | 已完成 |
+| M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 待开始 |
+| M3 | 解析、导入、备份、校验 | 2.5 | 待开始 |
+| M4 | 同步、manifest、扩展骨架 | 1.5 | 待开始 |
+| M5 | 完整界面与状态机 | 2.5 | 待开始 |
+| M6 | 内核接入、打包、自测 | 2 | 待开始 |
+| 缓冲 | 环境与兼容问题 | 2 | — |
+| 合计 | | 约 14 人日 | — |
+
+M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标），Release 构建通过，启动与单实例已实测。
+
+## 十六、风险与对策
+
+| 风险 | 影响 | 对策 |
+|---|---|---|
+| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 选版本前先做 30 分钟验证；锁定 ≥111 的 Chromium 构建 |
+| 杀软拦截便携内核 | 打不开 | 说明文档提示加白；后续考虑签名 |
+| SmartScreen 拦截启动器 | 首次运行受限 | 交付说明；后续购证书签名 |
+| 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |
+| 站点会话策略导致双账号仍互踢 | 需求不达 | 真实账号先验证，再决定是否需站点侧配合 |
+| 用户导入恶意脚本 | 页面数据被读 | 固定提示 + SHA256；MAIN 世界无扩展权限 |
+| 打包遗漏许可证 | 合规风险 | 打包脚本强制包含 Chromium 许可证文件 |
+
+## 十七、附录
+
+### A. 依赖清单
+
+| 用途 | 依赖 | 许可 | 说明 |
+|---|---|---|---|
+| UI/运行时 | .NET Framework 4.8 | 系统组件 | 免安装 |
+| 构建 | Microsoft.NETFramework.ReferenceAssemblies | MIT | 仅构建期 |
+| 内核 | 开源 Chromium 构建 | BSD | 随包附许可证 |
+| 其他 | 无 | — | 不引入第三方 UI/JSON 库 |
+
+### B. 关键接口（设计签名，非实现）
+
+```csharp
+public interface IUserscriptParser {
+    ParseResult Parse(byte[] content, string originalFileName);
+}
+
+public interface IImportService {
+    ImportOutcome Import(string filePath, AppConfig cfg);
+    ImportOutcome ImportText(string text, string originalFileName, AppConfig cfg);
+}
+
+public interface IScriptLibraryService {
+    SyncReport Sync(AppConfig cfg);
+}
+
+public interface IManifestService {
+    void Generate(AppConfig cfg);
+}
+
+public interface IBrowserLauncher {
+    LaunchResult Launch(string identityId, string startUrl);
+}
+
+public interface IProcessRegistry {
+    bool IsRunning(string identityId);
+    Task<int> CloseAsync(string identityId, TimeSpan grace);
+    Task CloseAllAsync(TimeSpan grace);
+}
+
+public interface IConfigService {
+    AppConfig Load();
+    void Save(AppConfig cfg);
+}
+```
+
+### C. 默认配置随包
+
+随包提供 `config.default.json`，首次启动复制为 `config.json`，只含 `default` 身份与空脚本/站点列表。
