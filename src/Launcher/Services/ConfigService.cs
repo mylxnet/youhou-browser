@@ -159,6 +159,40 @@ namespace YouhouApp.Services
                 }
             }
 
+            config.scripts.RemoveAll(s => s == null || string.IsNullOrWhiteSpace(s.file));
+            var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            config.scripts.RemoveAll(s => !seenFiles.Add(s.file));
+            int nextOrder = 1;
+            foreach (var script in config.scripts)
+            {
+                if (string.IsNullOrWhiteSpace(script.name))
+                {
+                    script.name = script.file;
+                }
+                if (string.IsNullOrWhiteSpace(script.version))
+                {
+                    script.version = "0.0.0";
+                }
+                if (script.matches == null)
+                {
+                    script.matches = new List<string>();
+                }
+                script.runAt = UserscriptParser.NormalizeRunAt(script.runAt);
+                if (script.grants == null)
+                {
+                    script.grants = new List<string>();
+                }
+                if (script.requires == null)
+                {
+                    script.requires = new List<string>();
+                }
+                if (script.order <= 0)
+                {
+                    script.order = nextOrder;
+                }
+                nextOrder = Math.Max(nextOrder, script.order + 1);
+            }
+
             if (config.cert == null)
             {
                 config.cert = new CertConfig { allowSelfSigned = true, spkiHashes = new List<string>() };

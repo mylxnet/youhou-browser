@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.2.0（M2 已实施） · 作者：by Mr lin · 日期：2026-12-05
+> 版本：v0.3.0（M3 已实施） · 作者：by Mr lin · 日期：2026-12-05
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -228,8 +228,8 @@ youhou/
   → 覆盖前：旧文件复制到 data/backup/scripts/<旧sha8>/<时间戳>.user.js
   → 写入 data/scripts/s_<sha8>.user.js（原子写）
   → 更新 config：追加或替换条目，order 取当前最大值+1
-  → 标记 pending=true，记录日志（时间、来源名、SHA256、匹配站点）
-  → 浏览器在运行 → 提示"重启生效"
+  → 记录日志（时间、来源名、SHA256、匹配规则）
+  → 浏览器在运行 → 状态栏提示「有改动待生效」，不假装即时生效
 ```
 
 备份保留：每个脚本目录保留最近 3 份，超出按时间删除最旧。
@@ -458,7 +458,10 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | 版本比较 | 0.8.1 vs 0.10.0 | 后者更高 |
 | 排序 | 两脚本不同 run-at | start 在 idle 前 |
 | manifest 生成 | 两脚本同站点 | 两条 content_scripts，顺序正确 |
-| 哈希命名 | 同一内容两次导入 | 文件同名、幂等 |
+| 哈希命名 | 同一内容两次导入 | 文件同名、幂等跳过 |
+| 同名冲突 | 同内容/更高版本/更低版本 | 幂等跳过；默认覆盖；弹窗选择另存或取消 |
+| 备份保留 | 同一脚本覆盖 4 次 | 备份目录只留最近 3 份 |
+| 脚本删除 | 删除已导入脚本 | 文件移入备份，配置条目移除 |
 
 命令：`dotnet run --project test/ConsoleTests -c Release`。
 
@@ -484,7 +487,7 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 |---|---|---|---|
 | M1 | 工程骨架、路径、日志、单实例 | 1.5 | 已完成 |
 | M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 已完成 |
-| M3 | 解析、导入、备份、校验 | 2.5 | 待开始 |
+| M3 | 解析、导入、备份、校验 | 2.5 | 已完成 |
 | M4 | 同步、manifest、扩展骨架 | 1.5 | 待开始 |
 | M5 | 完整界面与状态机 | 2.5 | 待开始 |
 | M6 | 内核接入、打包、自测 | 2 | 待开始 |
@@ -494,6 +497,8 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标），Release 构建通过，启动与单实例已实测。
 
 M2 实际落地：`Models/`（AppConfig/IdentityEntry/SiteEntry/ScriptEntry）、`Services/`（ConfigService/IdentityService/SiteService/ProcessRegistry/BrowserLauncher）、站点与身份对话框；JSON 由 `Newtonsoft.Json` 13.0.3 读写（`System.Web.Extensions` 会触发 XAML 编译器缺少 System.Web 引用的问题）；`test/ConsoleTests` 58 项断言通过，UI Automation 实测同网址双身份站点落盘与退出收口。
+
+M3 实际落地：`Services/`（UserscriptParser/ImportService/ScriptStorage/ScriptService）、`ViewModels/ScriptRow`、`ScriptConflictWindow` 与脚本页；解析覆盖 E-IMP-001～022，导入支持同内容幂等、同名覆盖/另存/取消、覆盖前备份保留 3 份、脚本原子写与删除入备份；`test/ConsoleTests` 扩至 14 组 / 116 项断言，UI Automation 经真实文件对话框导入并禁用后回读配置通过。
 
 ## 十六、风险与对策
 
@@ -559,7 +564,26 @@ public sealed class ProcessRegistry {
 }
 ```
 
-M3 起的解析/导入/同步接口（`IUserscriptParser`、`IImportService`、`IManifestService`）仍在设计阶段，待接入时再定稿。
+M3 实现签名：
+
+```csharp
+public ParseResult UserscriptParser.Parse(byte[] content, string sourceName);
+public static string UserscriptParser.NormalizeRunAt(string value);
+public static int UserscriptParser.CompareVersions(string left, string right);
+
+public ImportResult ImportService.Import(
+    string filePath, AppConfig config,
+    Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver);
+public ImportResult ImportService.ImportParsed(
+    byte[] content, ParsedScript parsed, AppConfig config,
+    Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver);
+
+public static string ScriptStorage.Backup(AppPaths paths, string fileName);
+public static void ScriptStorage.Write(AppPaths paths, string fileName, byte[] content);
+public static void ScriptStorage.MoveToBackup(AppPaths paths, string fileName);
+```
+
+`IManifestService` / 脚本同步仍在 M4 设计阶段。
 
 ### C. 默认配置生成
 

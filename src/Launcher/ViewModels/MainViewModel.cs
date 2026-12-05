@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
@@ -8,10 +9,13 @@ using YouhouApp.Services;
 
 namespace YouhouApp.ViewModels
 {
-    public sealed class MainViewModel
+    public sealed class MainViewModel : INotifyPropertyChanged
     {
         private readonly AppPaths _paths;
         private readonly LogService _log;
+        private string _statusText = "就绪";
+
+        public event PropertyChangedEventHandler PropertyChanged;
 
         public MainViewModel(AppPaths paths, LogService log)
         {
@@ -60,7 +64,21 @@ namespace YouhouApp.ViewModels
 
         public string StatusText
         {
-            get { return "就绪"; }
+            get { return _statusText; }
+        }
+
+        public void SetStatus(string text)
+        {
+            if (_statusText == text)
+            {
+                return;
+            }
+            _statusText = text;
+            var handler = PropertyChanged;
+            if (handler != null)
+            {
+                handler(this, new PropertyChangedEventArgs("StatusText"));
+            }
         }
 
         public string FooterText

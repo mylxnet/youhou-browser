@@ -165,14 +165,52 @@
                             </StackPanel>
                         </Grid>
 
-                        <StackPanel x:Name="ScriptsEmptyPanel" VerticalAlignment="Center"
-                                    HorizontalAlignment="Center" Margin="20,0">
-                            <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
-                                       Foreground="#374151" HorizontalAlignment="Center" />
-                            <TextBlock Text="导入的 .user.js 会出现在这里，按导入顺序注入"
-                                       FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
-                                       TextWrapping="Wrap" TextAlignment="Center" MaxWidth="210" />
-                        </StackPanel>
+                        <Grid x:Name="ScriptsPanel">
+                            <ListBox x:Name="ScriptList" Background="Transparent" BorderThickness="0"
+                                     Margin="8,4,8,0" ItemContainerStyle="{StaticResource SiteItem}"
+                                     SelectionChanged="ScriptList_SelectionChanged"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Foreground="#374151"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Summary}" Foreground="#9CA3AF"
+                                                           FontSize="11" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border x:Name="Badge" Grid.Column="1" Background="#ECFDF5"
+                                                    CornerRadius="4" Padding="6,1" VerticalAlignment="Center"
+                                                    Margin="8,0,0,0">
+                                                <TextBlock x:Name="BadgeText" Text="{Binding EnabledText}"
+                                                           FontSize="10.5" Foreground="#0F766E" />
+                                            </Border>
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                                <Setter TargetName="Badge" Property="Background" Value="#F3F4F6" />
+                                                <Setter TargetName="BadgeText" Property="Foreground" Value="#9CA3AF" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <StackPanel x:Name="ScriptEmptyPanel" VerticalAlignment="Center"
+                                        HorizontalAlignment="Center" Margin="20,0">
+                                <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#374151" HorizontalAlignment="Center" />
+                                <TextBlock Text="导入的 .user.js 会出现在这里，按导入顺序注入"
+                                           FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
+                                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="210" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
 
                     <Border Grid.Row="2" BorderBrush="#F3F4F6" BorderThickness="0,1,0,0" Padding="12,9">
@@ -193,9 +231,20 @@
                                         HorizontalAlignment="Right" IsEnabled="False" />
                             </Grid>
 
-                            <Button x:Name="ImportButton" Content="导入脚本"
-                                    Style="{StaticResource FlatButton}" IsEnabled="False"
-                                    ToolTip="导入功能将在下一阶段接入" />
+                            <Grid x:Name="ScriptActions">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="导入脚本" Click="ImportScripts_Click"
+                                            Style="{StaticResource FlatButton}" />
+                                    <Button x:Name="ToggleScriptButton" Content="禁用"
+                                            Click="ToggleScript_Click"
+                                            Style="{StaticResource FlatButton}" Width="64"
+                                            Margin="8,0,0,0" IsEnabled="False" />
+                                    <Button x:Name="DeleteScriptButton" Content="删除"
+                                            Click="DeleteScript_Click"
+                                            Style="{StaticResource FlatButton}" Width="52"
+                                            Margin="8,0,0,0" IsEnabled="False" />
+                                </StackPanel>
+                            </Grid>
                         </Grid>
                     </Border>
                 </Grid>

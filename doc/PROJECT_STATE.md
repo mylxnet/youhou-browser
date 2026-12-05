@@ -1,10 +1,10 @@
 # 项目状态与交接
 
-> 版本：v0.2.0（M2 配置与身份） · 作者：by Mr lin · 更新：2026-12-05
+> 版本：v0.3.0（M3 脚本导入） · 作者：by Mr lin · 更新：2026-12-05
 
 ## 当前阶段
 
-M2 已完成并实测：配置持久化、站点增删改（绑定身份）、身份管理、进程登记/复用/退出收口、内核参数拼装均已落地。浏览器内核文件与脚本导入尚未接入，打开站点会提示安装内核。**未打包；v0.2.0 尚未提交**。
+M3 已完成并实测：油猴脚本解析、导入/覆盖/另存、备份保留 3 份、脚本启用/禁用/删除、脚本页界面均已落地。浏览器内核文件与扩展同步尚未接入，打开站点会提示安装内核。**未打包；v0.3.0 尚未提交**。
 
 ## 已完成
 
@@ -19,7 +19,15 @@ M2 已完成并实测：配置持久化、站点增删改（绑定身份）、�
    - 打开站点：按站点绑定身份拼装 `--user-data-dir` / `--load-extension`，同身份复用进程；
    - 退出：有内核在跑时二次确认，宽限后 `taskkill /T /F`；
    - 顶部身份下拉持久化 `lastIdentity`，`管理` 打开身份管理窗口；
-   - `test/ConsoleTests`：8 组 / 58 项断言全部通过。
+   - `test/ConsoleTests`：8 组 / 58 项断言全部通过；
+6. M3：
+   - `UserscriptParser`：≤ 2 MB、UTF-8 无 BOM、标准头部、`@name`、http/https `@match`、拒绝正则 `@include`、`@grant` 仅 `none`、拒绝 `@require`、`@run-at` 归一；错误码 E-IMP-001～022；
+   - `s_<sha8>.user.js` 哈希命名与 SHA256；版本逐段数值比较；
+   - `ImportService`：同内容幂等跳过；同名冲突弹窗「更新覆盖 / 另存新条目 / 取消」；更高版本默认覆盖；
+   - `ScriptStorage`：原子写；覆盖前备份并保留 3 份；删除脚本移入 `data/backup/deleted/`；
+   - 脚本页：列表（名称/版本/匹配数/状态）、导入、禁用/启用、删除；浏览器运行时状态栏提示待生效；
+   - 修复小于 1 KB 的脚本日志显示为「0 KB」；
+   - `test/ConsoleTests`：14 组 / 116 项断言全部通过，含真实 gkexam 回归。
 
 ## 关键决策
 
@@ -38,8 +46,31 @@ M2 已完成并实测：配置持久化、站点增删改（绑定身份）、�
 | 2026-12-05 | JSON 改用 Newtonsoft.Json 13.0.3 | `System.Web.Extensions` 触发 XAML 编译器找不到 System.Web；Newtonsoft 为 MIT，单 DLL 可随包 |
 | 2026-12-05 | 配置写入用 `.tmp` + `File.Replace` | 断电/崩溃不产生半截文件，旧版自动留为 `.bak` |
 | 2026-12-05 | 删除身份时档案移入备份而非物理删除 | 避免误删登录态，保留可恢复窗口 |
+| 2026-12-05 | 脚本文件按内容哈希命名 `s_<sha8>` | 中文名/空格不落路径；同内容天然幂等 |
+| 2026-12-05 | 同名冲突不静默覆盖，高于现有版本才默认覆盖 | 防止误降级；其余由用户三选一 |
+| 2026-12-05 | 首版只收 `@grant none`、无 `@require` | 不引入 GM API 兼容层，先保证零依赖脚本可用 |
+| 2026-12-05 | 覆盖备份每脚本保留 3 份 | 可回退近期版本，又不无限占空间 |
 
 ## 验证记录
+
+### M3（2026-12-05）
+
+环境：Windows 10.0.29639 x64，.NET SDK 8.0.424，net48 ReferenceAssemblies 1.0.3，Newtonsoft.Json 13.0.3，华为云 NuGet 镜像。
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| Release 构建 | 通过 | `dotnet build src/Launcher/Launcher.csproj -c Release`：0 警告 0 错误 |
+| exe 版本属性 | 通过 | FileVersion 0.3.0.0 / ProductVersion 0.3.0 |
+| 控制台测试 | 通过 | `test/ConsoleTests`：14 组、116 项断言，0 失败 |
+| 真实脚本回归 | 通过 | gkexam v0.8.1：双 match、document-idle、`@grant none`、52,778 字节、UTF-8 无 BOM |
+| 解析错误码 | 通过 | 缺头部/缺名称/缺匹配/带 BOM/超 2 MB/GM 接口/外链 require/正则 include 均按 E-IMP 拒绝 |
+| 导入同名冲突 | 通过 | 同内容幂等跳过；更高版本默认覆盖；另存新增条目；取消返回 E-IMP-020 |
+| 备份与删除 | 通过 | 连续覆盖后备份仅留 3 份；删除脚本文件移入 `data/backup/deleted/` |
+| UI 实测：导入 | 通过 | UI Automation 经真实文件对话框导入 `界面导入测试 v1.2.3`，列表即时显示 |
+| UI 实测：禁用 | 通过 | 点「禁用」后徽标变「禁用」、按钮变「启用」，日志记录 |
+| 配置回读 | 通过 | `config.json` 中名称、1.2.3、`s_8a7cea84.user.js`、`enabled=false` 与磁盘文件一致 |
+| 日志体积显示 | 通过 | 166 字节脚本显示「166 B」，不再显示 0 KB |
+| 界面截图 | 通过 | `doc/images/launcher-scripts.png`、`launcher-scripts-disabled.png` |
 
 ### M2（2026-12-05）
 
@@ -95,22 +126,26 @@ M2 已完成并实测：配置持久化、站点增删改（绑定身份）、�
 | UIA 按 `TreeScope.Children` 找不到主窗口 | 顶层窗口不在 RootElement 的直接子级 | 改为 `Descendants` + ProcessId/Window/Name 组合条件 |
 | Edge 无头访问本地 http 挂起 | 后台同步/网络任务不退出 | 用 `file://` + `--allow-file-access-from-files` |
 | 命令行查看 exe 元数据中文乱码 | 控制台代码页非 UTF-8 | 设置 `[Console]::OutputEncoding` 为 UTF-8 |
+| SendKeys 填文件对话框不可靠 | 焦点与自动完成时机不定，可能选中目录里其他文件 | 改 Win32：`GetDlgItem(1148)` → `ComboBox` → `Edit` 发 `WM_SETTEXT`，再对 ID 1 发 `BM_CLICK` |
+| 现代文件对话框层级与旧版不同 | 文件名 Edit 不在 `ComboBoxEx32` 直接子级 | 需再下钻一层 `ComboBox` 再找 `Edit`；按 `#32770` 类名 + 进程找窗口更稳 |
 
 ## 已知限制
 
 1. 内核文件未随包：界面显示「内核未安装」，需放入 `chromium/chromium.exe` 才能打开站点；
-2. 脚本导入、扩展同步、manifest 生成仍是占位（脚本库为空，导入按钮禁用）；
-3. 同身份再次打开站点会新开标签并复用进程，但「已开站点 → 切前台」未做精确窗口聚焦；
-4. 路径兜底（LocalAppData）未在真实只读目录中实测；
-5. 未打包、v0.2.0 未提交、未做目标机验收；
-6. 双账号同时在线需真实账号与真实内核验收；
-7. 目标机 Windows 版本、打印需求、应用名与图标待最终确认（图标为占位版）。
+2. 扩展同步与 manifest 生成仍是 M4 占位：导入的脚本尚未复制到 `ext/`，也未接入真实内核验证注入；
+3. 「待生效」目前是状态栏提示，尚无「立即重启内核」按钮；
+4. `.zip` 批量导入未实现，仅支持多选 `.user.js`；
+5. 同身份再次打开站点会新开标签并复用进程，但「已开站点 → 切前台」未做精确窗口聚焦；
+6. 路径兜底（LocalAppData）未在真实只读目录中实测；
+7. 未打包、v0.3.0 未提交、未做目标机验收；
+8. 双账号同时在线需真实账号与真实内核验收；
+9. 目标机 Windows 版本、打印需求、应用名与图标待最终确认（图标为占位版）。
 
 ## 下一步
 
-1. M3：脚本解析（UserScript 头）、导入/更新/备份/禁用、SHA256、待生效提示；
-2. M4：`ext` 骨架与 manifest 生成、脚本同步；
-3. 接入便携内核，验证 `--load-extension` 与 `world: "MAIN"`；
+1. M4：`ext` 骨架与 manifest 生成、启用脚本同步到 `ext/scripts/`、按 `@run-at` + `order` 排序；
+2. 接入便携内核，验证 `--load-extension` 与 `world: "MAIN"`；
+3. 视需要补「立即重启内核」按钮与 `.zip` 批量导入；
 4. M5 完整界面状态机；M6 打包（exe 带版本号）与 README 定稿。
 
 ## 常用命令
@@ -122,7 +157,7 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 # 运行
 src\Launcher\bin\Release\net48\Launcher.exe
 
-# 测试（8 组 / 58 项断言）
+# 测试（14 组 / 116 项断言）
 dotnet run --project test/ConsoleTests -c Release
 
 # 查看日志（构建产物目录内）

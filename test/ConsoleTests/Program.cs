@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -33,6 +34,13 @@ namespace YouhouConsoleTests
                 Run("站点校验", TestSiteValidation);
                 Run("内核启动参数", TestBuildArguments);
                 Run("配置自动修复", TestNormalize);
+                Run("脚本解析错误码", TestParserErrors);
+                Run("脚本解析与哈希", TestParserAccept);
+                Run("脚本版本比较", TestVersionCompare);
+                Run("导入与同名覆盖", TestImportFlow);
+                Run("备份保留数量", TestBackupRetention);
+                Run("脚本删除", TestScriptDelete);
+                Run("真实 gkexam 脚本（可选）", TestRealGkexam);
                 Run("进程登记与关闭", TestProcessRegistry);
             }
             finally
@@ -266,6 +274,227 @@ namespace YouhouConsoleTests
             Check(config.sites[1].name == "https://y.example.com", "空站点名称应回填网址");
             Check(config.settings.lastIdentity == "a", "lastIdentity 应修复为第一个身份");
             Check(config.settings.logKeepDays == 7, "logKeepDays 应修复为 7");
+        }
+
+        private static string MakeScript(string name, string version, string runAt = null, string extra = null)
+        {
+            var lines = new List<string> { "// ==UserScript==" };
+            if (name != null)
+            {
+                lines.Add("// @name " + name);
+            }
+            if (version != null)
+            {
+                lines.Add("// @version " + version);
+            }
+            lines.Add("// @match https://exam.example.com/*");
+            lines.Add("// @match http://exam.example.com/*");
+            if (runAt != null)
+            {
+                lines.Add("// @run-at " + runAt);
+            }
+            lines.Add("// @grant none");
+            if (extra != null)
+            {
+                lines.Add(extra);
+            }
+            lines.Add("// ==/UserScript==");
+            lines.Add("console.log('ok');");
+            return string.Join("\n", lines);
+        }
+
+        private static void TestParserErrors()
+        {
+            var parser = new UserscriptParser();
+            Func<string, string> codeOf = text =>
+            {
+                var result = parser.Parse(Encoding.UTF8.GetBytes(text), "e.user.js");
+                return result.Ok ? "OK" : result.Code;
+            };
+
+            Check(codeOf("console.log(1);") == "E-IMP-001", "缺头部应报 E-IMP-001");
+            Check(codeOf("// ==UserScript==\n// @version 1.0\n// @match https://x.example.com/*\n// ==/UserScript==\n") == "E-IMP-002",
+                "缺名称应报 E-IMP-002");
+            Check(codeOf("// ==UserScript==\n// @name A\n// @version 1.0\n// ==/UserScript==\n") == "E-IMP-003",
+                "缺匹配应报 E-IMP-003");
+
+            var gm = parser.Parse(Encoding.UTF8.GetBytes(
+                "// ==UserScript==\n// @name A\n// @match https://x.example.com/*\n" +
+                "// @grant GM_setValue\n// ==/UserScript==\n"), "g.user.js");
+            Check(!gm.Ok && gm.Code == "E-IMP-011" && gm.Message.Contains("GM_setValue"), "GM 接口应报 E-IMP-011");
+
+            var require = parser.Parse(Encoding.UTF8.GetBytes(
+                "// ==UserScript==\n// @name A\n// @match https://x.example.com/*\n" +
+                "// @require https://cdn.example.com/lib.js\n// ==/UserScript==\n"), "r.user.js");
+            Check(!require.Ok && require.Code == "E-IMP-012", "外部 require 应报 E-IMP-012");
+
+            var include = parser.Parse(Encoding.UTF8.GetBytes(
+                "// ==UserScript==\n// @name A\n// @include /^https:\\/\\/x/\n// ==/UserScript==\n"), "i.user.js");
+            Check(!include.Ok && include.Code == "E-IMP-010", "正则 include 应报 E-IMP-010");
+
+            var plain = Encoding.UTF8.GetBytes(MakeScript("BOM", "1.0"));
+            var bom = new byte[plain.Length + 3];
+            bom[0] = 0xEF;
+            bom[1] = 0xBB;
+            bom[2] = 0xBF;
+            Array.Copy(plain, 0, bom, 3, plain.Length);
+            Check(parser.Parse(bom, "bom.user.js").Code == "E-IMP-007", "BOM 应报 E-IMP-007");
+
+            Check(parser.Parse(new byte[] { 0xFF, 0xFE, 0x41, 0x00 }, "bad.user.js").Code == "E-IMP-008",
+                "非 UTF-8 应报 E-IMP-008");
+            Check(parser.Parse(new byte[2 * 1024 * 1024 + 1], "big.user.js").Code == "E-IMP-006",
+                "超过 2 MB 应报 E-IMP-006");
+        }
+
+        private static void TestParserAccept()
+        {
+            var parser = new UserscriptParser();
+            byte[] bytes = Encoding.UTF8.GetBytes(
+                MakeScript("gkexam 测试", "0.8.1", "document-start", "// @include https://alt.example.com/*"));
+            var result = parser.Parse(bytes, "gk.user.js");
+
+            Check(result.Ok, "合法脚本应通过：" + result.Code + " " + result.Message);
+            var script = result.Script;
+            Check(script.Name == "gkexam 测试", "名称应解析");
+            Check(script.Version == "0.8.1", "版本应解析");
+            Check(script.Matches.Count == 3, "2 条 @match + 1 条 @include");
+            Check(script.RunAt == "document-start", "run-at 应保留");
+            Check(script.Grants.Count == 1 && script.Grants[0] == "none", "grant none 应记录");
+            Check(script.Sha256.Length == 64, "SHA256 应为 64 位");
+            Check(script.File.StartsWith("s_") && script.File.EndsWith(".user.js") && script.File.Length == 18,
+                "文件名为 s_ + 8 位哈希 + .user.js");
+            Check(script.Size == bytes.Length, "大小应为字节数");
+            Check(script.SourceFile == "gk.user.js", "来源文件名应保留");
+
+            var noVersion = parser.Parse(Encoding.UTF8.GetBytes(MakeScript("无版本", null)), "v.user.js");
+            Check(noVersion.Ok && noVersion.Script.Version == "0.0.0", "缺版本应按 0.0.0");
+            Check(noVersion.Script.RunAt == "document-idle", "缺 run-at 应为 document-idle");
+
+            var same = parser.Parse(bytes, "again.user.js");
+            Check(same.Script.File == script.File, "同一内容文件哈希应一致");
+        }
+
+        private static void TestVersionCompare()
+        {
+            Check(UserscriptParser.CompareVersions("0.10.0", "0.8.1") > 0, "0.10.0 应高于 0.8.1");
+            Check(UserscriptParser.CompareVersions("0.8.1", "0.10.0") < 0, "0.8.1 应低于 0.10.0");
+            Check(UserscriptParser.CompareVersions("1.0", "1.0.0") == 0, "1.0 与 1.0.0 应相等");
+            Check(UserscriptParser.CompareVersions("2.0", "1.9.9") > 0, "2.0 应高于 1.9.9");
+            Check(UserscriptParser.CompareVersions("0.0.0", "0.0.0") == 0, "同版本应相等");
+        }
+
+        private static void TestImportFlow()
+        {
+            var paths = NewPaths("import");
+            var log = new LogService(paths);
+            var config = new ConfigService(paths, log).Load();
+            var parser = new UserscriptParser();
+            var service = new ImportService(paths);
+
+            var bytes1 = Encoding.UTF8.GetBytes(MakeScript("测试脚本", "0.8.1"));
+            var parsed1 = parser.Parse(bytes1, "a.user.js");
+            var first = service.ImportParsed(bytes1, parsed1.Script, config, null);
+            Check(first.Ok && !first.Skipped && !first.Replaced, "首次导入应成功：" + first.Message);
+            Check(config.scripts.Count == 1 && config.scripts[0].order == 1, "首次导入 order 应为 1");
+            var entry = config.scripts[0];
+            Check(entry.enabled, "新导入默认启用");
+            Check(File.Exists(Path.Combine(paths.ScriptsDir, entry.file)), "脚本应写入 data/scripts");
+            DateTimeOffset importedAt;
+            Check(DateTimeOffset.TryParse(entry.importedAt, out importedAt), "导入时间应为 ISO 格式");
+            string firstFile = entry.file;
+
+            var again = service.ImportParsed(bytes1, parser.Parse(bytes1, "b.user.js").Script, config, null);
+            Check(again.Ok && again.Skipped && config.scripts.Count == 1, "同内容重复导入应跳过");
+
+            var bytes2 = Encoding.UTF8.GetBytes(MakeScript("测试脚本", "0.9.0"));
+            var second = service.ImportParsed(bytes2, parser.Parse(bytes2, "c.user.js").Script, config,
+                (e, p, c) => ConflictChoice.Replace);
+            Check(second.Ok && second.Replaced && config.scripts.Count == 1, "同名更高版本应覆盖");
+            Check(config.scripts[0].version == "0.9.0", "覆盖后版本应更新");
+            Check(!File.Exists(Path.Combine(paths.ScriptsDir, firstFile)), "旧版本源文件应清理");
+            Check(!string.IsNullOrEmpty(second.BackupPath) && File.Exists(second.BackupPath),
+                "覆盖前应备份旧文件");
+
+            var bytes3 = Encoding.UTF8.GetBytes(MakeScript("测试脚本", "0.9.1"));
+            var third = service.ImportParsed(bytes3, parser.Parse(bytes3, "d.user.js").Script, config,
+                (e, p, c) => ConflictChoice.AddNew);
+            Check(third.Ok && !third.Replaced && config.scripts.Count == 2, "另存应新增条目");
+            Check(config.scripts[1].order == 2, "另存条目 order 应递增");
+
+            var bytes4 = Encoding.UTF8.GetBytes(MakeScript("测试脚本", "0.9.2"));
+            var cancel = service.ImportParsed(bytes4, parser.Parse(bytes4, "e.user.js").Script, config,
+                (e, p, c) => ConflictChoice.Cancel);
+            Check(!cancel.Ok && cancel.Code == "E-IMP-020" && config.scripts.Count == 2, "取消不应改动配置");
+
+            new ConfigService(paths, log).Save(config);
+            var loaded = new ConfigService(paths, new LogService(paths)).Load();
+            Check(loaded.scripts.Count == 2, "脚本配置应回读");
+            Check(loaded.scripts[0].version == "0.9.0" && loaded.scripts[0].matches.Count == 2,
+                "版本与匹配规则应回读");
+            Check(loaded.scripts[0].enabled, "启用状态应回读");
+        }
+
+        private static void TestBackupRetention()
+        {
+            var paths = NewPaths("backup");
+            string fileName = "s_deadbeef.user.js";
+            File.WriteAllBytes(Path.Combine(paths.ScriptsDir, fileName), Encoding.UTF8.GetBytes("x"));
+            for (int i = 0; i < 4; i++)
+            {
+                ScriptStorage.Backup(paths, fileName);
+            }
+
+            string dir = Path.Combine(paths.BackupDir, "scripts", "s_deadbeef");
+            Check(Directory.Exists(dir), "备份目录应存在");
+            Check(Directory.GetFiles(dir, "*.user.js").Length == 3, "每个脚本最多保留 3 份备份");
+        }
+
+        private static void TestScriptDelete()
+        {
+            var paths = NewPaths("delete");
+            var config = ConfigService.CreateDefault();
+            var parser = new UserscriptParser();
+            var importer = new ImportService(paths);
+            var bytes = Encoding.UTF8.GetBytes(MakeScript("待删除", "1.0.0"));
+            var imported = importer.ImportParsed(bytes, parser.Parse(bytes, "d.user.js").Script, config, null);
+            Check(imported.Ok, "删除测试需先导入");
+
+            var entry = config.scripts[0];
+            string canonical = Path.Combine(paths.ScriptsDir, entry.file);
+            var result = new ScriptService().Delete(paths, config, entry);
+            Check(result.Ok, "删除应成功：" + result.Error);
+            Check(config.scripts.Count == 0, "删除后配置应清空");
+            Check(!File.Exists(canonical), "删除后源文件应移走");
+            string baseName = Path.GetFileName(entry.file);
+            baseName = baseName.Substring(0, baseName.Length - ".user.js".Length);
+            string dir = Path.Combine(paths.BackupDir, "scripts", baseName);
+            Check(Directory.Exists(dir) && Directory.GetFiles(dir, "*.user.js").Length == 1,
+                "删除前应备份源文件");
+        }
+
+        private static void TestRealGkexam()
+        {
+            const string path = @"F:\UserFiles\DeskTop\gkexam-1246-1340 (1).user.js";
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("  (未找到真实脚本，跳过)");
+                return;
+            }
+
+            var paths = NewPaths("gkexam");
+            var config = new ConfigService(paths, new LogService(paths)).Load();
+            var importer = new ImportService(paths);
+            var result = importer.Import(path, config, null);
+
+            Check(result.Ok, "真实脚本应导入成功：" + result.Code + " " + result.Message);
+            var entry = config.scripts[0];
+            Check(entry.name.Contains("gkexam"), "名称应包含 gkexam");
+            Check(entry.version == "0.8.1", "版本应为 0.8.1");
+            Check(entry.matches.Count == 2, "应有 https/http 两条匹配");
+            Check(entry.runAt == "document-idle", "run-at 应为 document-idle");
+            Check(entry.grants.Count == 1 && entry.grants[0] == "none", "应记录 grant none");
+            Check(entry.size == new FileInfo(path).Length, "大小应与源文件一致");
+            Check(File.Exists(Path.Combine(paths.ScriptsDir, entry.file)), "源文件应写入脚本库");
         }
 
         private static void TestProcessRegistry()

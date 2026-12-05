@@ -17,6 +17,8 @@ namespace YouhouApp
         private readonly ConfigService _configService;
         private readonly IdentityService _identityService;
         private readonly SiteService _siteService = new SiteService();
+        private readonly ImportService _importService;
+        private readonly ScriptService _scriptService = new ScriptService();
         private readonly ProcessRegistry _registry;
         private readonly BrowserLauncher _launcher;
         private readonly MainViewModel _viewModel;
@@ -33,6 +35,7 @@ namespace YouhouApp
             _log = log;
             _configService = new ConfigService(paths, log);
             _identityService = new IdentityService(paths, log);
+            _importService = new ImportService(paths);
             _registry = new ProcessRegistry();
             _launcher = new BrowserLauncher(paths, log, _registry);
             _viewModel = new MainViewModel(paths, log);
@@ -45,12 +48,14 @@ namespace YouhouApp
 
             RefreshIdentityCombo(_config.settings.lastIdentity);
             RefreshSiteList(null);
+            RefreshScriptList(null);
 
             TabScripts.Checked += (sender, args) => ShowScripts();
             TabSites.Checked += (sender, args) => ShowSites();
             ShowScripts();
 
-            _log.Info("配置已加载：身份 " + _config.identities.Count + " 个，站点 " + _config.sites.Count + " 个");
+            _log.Info("配置已加载：身份 " + _config.identities.Count + " 个，站点 " +
+                      _config.sites.Count + " 个，脚本 " + _config.scripts.Count + " 个");
         }
 
         private void Logs_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
@@ -166,17 +171,17 @@ namespace YouhouApp
 
         private void ShowScripts()
         {
-            ScriptsEmptyPanel.Visibility = Visibility.Visible;
+            ScriptsPanel.Visibility = Visibility.Visible;
             SitesPanel.Visibility = Visibility.Collapsed;
-            ImportButton.Visibility = Visibility.Visible;
+            ScriptActions.Visibility = Visibility.Visible;
             SiteActions.Visibility = Visibility.Collapsed;
         }
 
         private void ShowSites()
         {
-            ScriptsEmptyPanel.Visibility = Visibility.Collapsed;
+            ScriptsPanel.Visibility = Visibility.Collapsed;
             SitesPanel.Visibility = Visibility.Visible;
-            ImportButton.Visibility = Visibility.Collapsed;
+            ScriptActions.Visibility = Visibility.Collapsed;
             SiteActions.Visibility = Visibility.Visible;
         }
 
@@ -319,6 +324,220 @@ namespace YouhouApp
 
             RefreshIdentityCombo(currentId);
             RefreshSiteList(_selectedSiteId);
+        }
+
+        private ScriptRow SelectedScript
+        {
+            get { return ScriptList.SelectedItem as ScriptRow; }
+        }
+
+        private void RefreshScriptList(string selectFile)
+        {
+            var rows = _config.scripts
+                .OrderBy(s => s.order)
+                .Select(s => new ScriptRow
+                {
+                    File = s.file,
+                    Name = s.name,
+                    Version = s.version,
+                    Enabled = s.enabled,
+                    EnabledText = s.enabled ? "启用" : "禁用",
+                    Summary = "v" + s.version + " · " + (s.matches == null ? 0 : s.matches.Count) +
+                              " 条匹配 · " + s.file
+                })
+                .ToList();
+
+            ScriptList.ItemsSource = rows;
+
+            bool hasScripts = rows.Count > 0;
+            ScriptList.Visibility = hasScripts ? Visibility.Visible : Visibility.Collapsed;
+            ScriptEmptyPanel.Visibility = hasScripts ? Visibility.Collapsed : Visibility.Visible;
+
+            if (!string.IsNullOrEmpty(selectFile))
+            {
+                ScriptList.SelectedItem = rows.FirstOrDefault(r =>
+                    string.Equals(r.File, selectFile, StringComparison.OrdinalIgnoreCase));
+            }
+            if (ScriptList.SelectedItem == null && rows.Count > 0)
+            {
+                ScriptList.SelectedIndex = 0;
+            }
+
+            UpdateScriptButtons();
+        }
+
+        private void UpdateScriptButtons()
+        {
+            var row = SelectedScript;
+            bool hasSelection = row != null;
+            ToggleScriptButton.IsEnabled = hasSelection;
+            DeleteScriptButton.IsEnabled = hasSelection;
+            ToggleScriptButton.Content = hasSelection && !row.Enabled ? "启用" : "禁用";
+        }
+
+        private ScriptEntry FindScript(string file)
+        {
+            return _config.scripts.FirstOrDefault(s =>
+                string.Equals(s.file, file, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void ScriptList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            UpdateScriptButtons();
+        }
+
+        private void ImportScripts_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "导入油猴脚本",
+                Filter = "油猴脚本 (*.user.js;*.js)|*.user.js;*.js|所有文件 (*.*)|*.*",
+                Multiselect = true
+            };
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            int imported = 0;
+            int skipped = 0;
+            int failed = 0;
+            string selectFile = null;
+
+            foreach (var path in dialog.FileNames)
+            {
+                var result = _importService.Import(path, _config, ResolveScriptConflict);
+                if (!result.Ok)
+                {
+                    if (string.Equals(result.Code, "E-IMP-020", StringComparison.OrdinalIgnoreCase))
+                    {
+                        skipped++;
+                        _log.Info("跳过脚本：" + result.Message);
+                    }
+                    else
+                    {
+                        failed++;
+                        _log.Warn("导入失败 [" + result.Code + "] " + result.Message);
+                    }
+                    continue;
+                }
+
+                if (result.Skipped)
+                {
+                    skipped++;
+                    _log.Info("跳过脚本：" + result.Message);
+                    selectFile = result.Entry.file;
+                    continue;
+                }
+
+                imported++;
+                selectFile = result.Entry.file;
+                _log.Info((result.Replaced ? "覆盖导入：" : "导入脚本：") + result.Entry.name +
+                          " v" + result.Entry.version + "（" + result.Entry.file + "，" +
+                          (result.Entry.size < 1024 ? result.Entry.size + " B" : (result.Entry.size / 1024) + " KB") + "）");
+                if (!string.IsNullOrEmpty(result.BackupPath))
+                {
+                    _log.Info("旧版本已备份：" + result.BackupPath);
+                }
+            }
+
+            if (imported > 0)
+            {
+                try
+                {
+                    _configService.Save(_config);
+                }
+                catch (Exception ex)
+                {
+                    _log.Error("保存配置失败：" + ex.Message);
+                }
+                MarkPendingIfRunning();
+            }
+
+            RefreshScriptList(selectFile);
+
+            if (failed > 0)
+            {
+                MessageBox.Show(
+                    "本次导入 " + imported + " 个，跳过 " + skipped + " 个，失败 " + failed +
+                    " 个。失败原因见运行日志。",
+                    "导入脚本",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        private ConflictChoice ResolveScriptConflict(ScriptEntry existing, ParsedScript parsed, int versionCompare)
+        {
+            var dialog = new ScriptConflictWindow(existing, parsed, versionCompare) { Owner = this };
+            return dialog.ShowDialog() == true ? dialog.Choice : ConflictChoice.Cancel;
+        }
+
+        private void ToggleScript_Click(object sender, RoutedEventArgs e)
+        {
+            var row = SelectedScript;
+            if (row == null)
+            {
+                return;
+            }
+            var entry = FindScript(row.File);
+            if (entry == null)
+            {
+                return;
+            }
+
+            entry.enabled = !entry.enabled;
+            SaveQuiet();
+            RefreshScriptList(entry.file);
+            MarkPendingIfRunning();
+            _log.Info((entry.enabled ? "启用脚本：" : "禁用脚本：") + entry.name);
+        }
+
+        private void DeleteScript_Click(object sender, RoutedEventArgs e)
+        {
+            var row = SelectedScript;
+            if (row == null)
+            {
+                return;
+            }
+            var entry = FindScript(row.File);
+            if (entry == null)
+            {
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                "删除脚本「" + entry.name + "」？源文件会移入备份目录。",
+                "删除脚本",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (confirm != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            int index = ScriptList.SelectedIndex;
+            var result = _scriptService.Delete(_paths, _config, entry);
+            if (!result.Ok)
+            {
+                _log.Error(result.Error);
+                MessageBox.Show(result.Error, "删除脚本", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            SaveQuiet();
+            _log.Info("删除脚本：" + entry.name + "（源文件已移入备份）");
+            MarkPendingIfRunning();
+            RefreshScriptList(null);
+            if (ScriptList.Items.Count > 0)
+            {
+                ScriptList.SelectedIndex = Math.Min(index, ScriptList.Items.Count - 1);
+            }
+        }
+
+        private void MarkPendingIfRunning()
+        {
+            _viewModel.SetStatus(_registry.AnyRunning ? "有改动待生效 · 重启内核后生效" : "就绪");
         }
 
         private void SaveQuiet()

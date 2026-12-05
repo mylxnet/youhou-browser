@@ -5,8 +5,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20%28%E5%BE%85%E6%8E%A5%E5%85%A5%29-9CA3AF)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.2.0-0F766E)](CHANGELOG.md)
-[![Stage](https://img.shields.io/badge/Stage-M2%20%E9%85%8D%E7%BD%AE%E4%B8%8E%E8%BA%AB%E4%BB%BD-B45309)](doc/PROJECT_STATE.md)
+[![Version](https://img.shields.io/badge/Version-v0.3.0-0F766E)](CHANGELOG.md)
+[![Stage](https://img.shields.io/badge/Stage-M3%20%E8%84%9A%E6%9C%AC%E5%AF%BC%E5%85%A5-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -20,7 +20,7 @@
 - 站点可绑定身份：同一网址建两个入口、分别用两个账号同时登录，互不影响；
 - 绿色目录、免安装、免管理员，整个程序可放 U 盘带走。
 
-> 当前为 **M2 版本**：配置持久化、站点增删改与身份绑定、身份管理、进程关闭已可用；浏览器内核与脚本导入尚未接入，打开站点会提示安装内核。
+> 当前为 **M3 版本**：配置持久化、站点/身份管理、脚本导入与启停已可用；浏览器内核尚未接入，打开站点会提示安装内核。
 
 ### 🎯 核心特性
 
@@ -31,16 +31,17 @@
 | 路径自检 | 程序目录不可写时自动切到用户目录 | 已完成 |
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
 | 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 规划中 |
-| 脚本导入 | `.user.js` 校验、备份、更新、待生效提示 | 规划中 |
+| 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
+| 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
 | 多身份 | 每身份独立 `user-data-dir`，同网址双入口各登录一个账号 | 已完成 |
 
 ### 📸 界面
 
-| 脚本页 | 站点页 | 身份管理 |
-|---|---|---|
-| ![脚本页](doc/images/launcher-main.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
+| 脚本页 | 已禁用 | 站点页 | 身份管理 |
+|---|---|---|---|
+| ![脚本页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
-*M2：站点可绑定身份；截图演示「Site-A / Site-B」同一网址分别绑定默认与账号B*
+*M3：导入的脚本显示名称、版本、匹配数与启用状态；截图演示「界面导入测试 v1.2.3」启用与禁用*
 
 ### 🚀 快速开始
 
@@ -82,8 +83,8 @@ NuGet 已配置华为云国内镜像（`NuGet.config`）。
 youhou/
 ├─ src/Launcher/           启动器源码
 │  ├─ Models/              配置数据模型
-│  ├─ Services/            配置、身份、站点、进程、内核启动
-│  ├─ ViewModels/          MVVM 视图模型
+│  ├─ Services/            配置、身份、站点、进程、内核启动、脚本解析与导入
+│  ├─ ViewModels/          MVVM 视图模型（含脚本行）
 │  ├─ Interop/             Win32 窗口唤醒
 │  ├─ Assets/              应用图标
 │  ├─ App.xaml             应用入口、单实例
@@ -93,7 +94,7 @@ youhou/
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
 ├─ prototype/              界面原型（HTML）
-├─ test/ConsoleTests/      net48 控制台测试（58 项断言）
+├─ test/ConsoleTests/      net48 控制台测试（116 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
 ├─ config.json             站点/身份/设置（运行时生成，不入库）
@@ -105,6 +106,8 @@ youhou/
 └─ README.md
 ```
 
+脚本页另有两处新增：导入按钮与同名冲突对话框 `ScriptConflictWindow.xaml`。
+
 ### 🖱️ 常用操作
 
 | 想做什么 | 怎么做 |
@@ -112,6 +115,8 @@ youhou/
 | 打开数据目录 | 主界面右侧「打开数据目录」 |
 | 查看运行日志 | 主界面「运行日志」，或「打开日志目录」 |
 | 添加/编辑站点 | 左侧「站点」→「添加站点/编辑」；同一网址可建多个入口 |
+| 导入脚本 | 左侧「脚本」→「导入脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
+| 启停脚本 | 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
 | 管理身份 | 顶栏「管理」，或切换顶栏「身份」下拉作为默认身份 |
 | 再次打开启动器 | 直接双击，会唤起已运行的窗口 |
 | 构建最新版本 | `dotnet build src/Launcher/Launcher.csproj -c Release` |
@@ -141,11 +146,11 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M2** — config persistence, site CRUD bound to identities, identity management and process cleanup; browser kernel and script import are not wired yet.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M3** — config persistence, sites/identities, and script import with validation, backup and enable/disable; the browser kernel is not bundled yet.
 
 ### Tech Stack
 
-WPF on .NET Framework 4.8 · C# 7.3 · portable Chromium (planned) · Manifest V3 content scripts with `world: "MAIN"`.
+WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium (planned) · Manifest V3 content scripts with `world: "MAIN"`.
 
 ### Quick Start
 
