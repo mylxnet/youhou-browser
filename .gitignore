@@ -15,6 +15,7 @@
 /data/
 /config.json
 /config.json.bak
+/config.json.tmp
 /config.corrupt-*.json
 /ext/manifest.json
 /ext/scripts/

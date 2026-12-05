@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.1.3（M1 已实施） · 作者：by Mr lin · 日期：2026-12-05
+> 版本：v0.2.0（M2 已实施） · 作者：by Mr lin · 日期：2026-12-05
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -483,7 +483,7 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | 阶段 | 内容 | 人日 | 状态 |
 |---|---|---|---|
 | M1 | 工程骨架、路径、日志、单实例 | 1.5 | 已完成 |
-| M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 待开始 |
+| M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 已完成 |
 | M3 | 解析、导入、备份、校验 | 2.5 | 待开始 |
 | M4 | 同步、manifest、扩展骨架 | 1.5 | 待开始 |
 | M5 | 完整界面与状态机 | 2.5 | 待开始 |
@@ -492,6 +492,8 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | 合计 | | 约 14 人日 | — |
 
 M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标），Release 构建通过，启动与单实例已实测。
+
+M2 实际落地：`Models/`（AppConfig/IdentityEntry/SiteEntry/ScriptEntry）、`Services/`（ConfigService/IdentityService/SiteService/ProcessRegistry/BrowserLauncher）、站点与身份对话框；JSON 由 `Newtonsoft.Json` 13.0.3 读写（`System.Web.Extensions` 会触发 XAML 编译器缺少 System.Web 引用的问题）；`test/ConsoleTests` 58 项断言通过，UI Automation 实测同网址双身份站点落盘与退出收口。
 
 ## 十六、风险与对策
 
@@ -513,45 +515,52 @@ M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标
 |---|---|---|---|
 | UI/运行时 | .NET Framework 4.8 | 系统组件 | 免安装 |
 | 构建 | Microsoft.NETFramework.ReferenceAssemblies | MIT | 仅构建期 |
+| JSON | Newtonsoft.Json 13.0.3 | MIT | 配置读写，随包附 DLL |
 | 内核 | 开源 Chromium 构建 | BSD | 随包附许可证 |
-| 其他 | 无 | — | 不引入第三方 UI/JSON 库 |
+| 其他 | 无 | — | 不引入第三方 UI 库 |
 
-### B. 关键接口（设计签名，非实现）
+### B. 关键接口（M2 实现签名）
 
 ```csharp
-public interface IUserscriptParser {
-    ParseResult Parse(byte[] content, string originalFileName);
-}
-
-public interface IImportService {
-    ImportOutcome Import(string filePath, AppConfig cfg);
-    ImportOutcome ImportText(string text, string originalFileName, AppConfig cfg);
-}
-
-public interface IScriptLibraryService {
-    SyncReport Sync(AppConfig cfg);
-}
-
-public interface IManifestService {
-    void Generate(AppConfig cfg);
-}
-
-public interface IBrowserLauncher {
-    LaunchResult Launch(string identityId, string startUrl);
-}
-
-public interface IProcessRegistry {
-    bool IsRunning(string identityId);
-    Task<int> CloseAsync(string identityId, TimeSpan grace);
-    Task CloseAllAsync(TimeSpan grace);
-}
-
-public interface IConfigService {
+// 配置：首次生成默认值；损坏备份后恢复；保存为 .tmp + File.Replace(.bak)
+public sealed class ConfigService {
     AppConfig Load();
-    void Save(AppConfig cfg);
+    void Save(AppConfig config);
+    static AppConfig CreateDefault();
+}
+
+// 身份：档案目录随建随删；删除前拦截最后身份与被引用身份
+public sealed class IdentityService {
+    void EnsureProfileDirectories(AppConfig config);
+    IdentityEntry Create(AppConfig config, string name);
+    void Rename(AppConfig config, string id, string name);
+    DeleteIdentityResult Delete(AppConfig config, string id);
+}
+
+// 站点：名称/网址/身份校验；id 为 site_ + 6 位
+public sealed class SiteService {
+    SiteEntry Add(AppConfig config, string name, string url, string identityId);
+    void Update(AppConfig config, SiteEntry entry, string name, string url, string identityId);
+    void Delete(AppConfig config, string siteId);
+    static string Validate(AppConfig config, string name, string url, string identityId);
+}
+
+// 内核启动与进程登记
+public sealed class BrowserLauncher {
+    LaunchResult Launch(string identityId, string url);
+    static string BuildArguments(AppPaths paths, string identityId, string url);
+}
+
+public sealed class ProcessRegistry {
+    bool AnyRunning { get; }
+    bool IsRunning(string identityId);
+    void Track(string identityId, Process process);
+    int CloseAll(TimeSpan grace);
 }
 ```
 
-### C. 默认配置随包
+M3 起的解析/导入/同步接口（`IUserscriptParser`、`IImportService`、`IManifestService`）仍在设计阶段，待接入时再定稿。
 
-随包提供 `config.default.json`，首次启动复制为 `config.json`，只含 `default` 身份与空脚本/站点列表。
+### C. 默认配置生成
+
+首次启动由 `ConfigService.CreateDefault()` 生成 `config.json`（version 3）：仅含 `default` 身份、空脚本/站点、证书与日志设置，不随包附带模板文件。

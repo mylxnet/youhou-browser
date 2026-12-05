@@ -12,45 +12,6 @@
         Icon="Assets/app.ico">
 
     <Window.Resources>
-        <Style x:Key="FlatButton" TargetType="Button">
-            <Setter Property="Background" Value="#FFFFFF" />
-            <Setter Property="BorderBrush" Value="#D1D5DB" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Foreground" Value="#374151" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#F9FAFB" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#9CA3AF" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#F3F4F6" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
-                                <Setter Property="Cursor" Value="Arrow" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="TabRadio" TargetType="RadioButton">
             <Setter Property="Foreground" Value="#6B7280" />
             <Setter Property="FontSize" Value="13" />
@@ -71,6 +32,29 @@
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="#0F766E" />
                                 <Setter Property="Foreground" Value="#0F766E" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SiteItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#F9FAFB" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#ECFDF5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -104,11 +88,13 @@
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock Text="身份" Foreground="#6B7280" Margin="0,0,8,0" VerticalAlignment="Center" />
-                    <ComboBox Width="120" SelectedIndex="0" VerticalContentAlignment="Center">
-                        <ComboBoxItem Content="默认" />
-                    </ComboBox>
-                    <Button Content="设置" Margin="12,0,0,0" Style="{StaticResource FlatButton}"
-                            IsEnabled="False" ToolTip="设置功能将在下一阶段接入" />
+                    <ComboBox x:Name="IdentityCombo" Width="120" DisplayMemberPath="name"
+                              SelectedValuePath="id" VerticalContentAlignment="Center"
+                              SelectionChanged="IdentityCombo_SelectionChanged" />
+                    <Button Content="管理" Click="ManageIdentities_Click" Margin="8,0,0,0"
+                            Style="{StaticResource FlatButton}" />
+                    <Button Content="设置" Margin="8,0,0,0" Style="{StaticResource FlatButton}"
+                            IsEnabled="False" ToolTip="设置功能将在后续阶段接入" />
                 </StackPanel>
             </Grid>
         </Border>
@@ -137,18 +123,80 @@
                                      Style="{StaticResource TabRadio}" />
                     </StackPanel>
 
-                    <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                Margin="20,0">
-                        <TextBlock x:Name="EmptyTitle" Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
-                                   Foreground="#374151" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="EmptyHint" Text="导入的 .user.js 会出现在这里，按导入顺序注入"
-                                   FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
-                                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="210" />
-                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <Grid x:Name="SitesPanel" Visibility="Collapsed">
+                            <ListBox x:Name="SiteList" Background="Transparent" BorderThickness="0"
+                                     Margin="8,4,8,0" ItemContainerStyle="{StaticResource SiteItem}"
+                                     SelectionChanged="SiteList_SelectionChanged"
+                                     MouseDoubleClick="SiteList_MouseDoubleClick"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" Foreground="#374151"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Url}" Foreground="#9CA3AF"
+                                                           FontSize="11" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Background="#F3F4F6" CornerRadius="4"
+                                                    Padding="6,1" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                <TextBlock Text="{Binding IdentityName}" FontSize="10.5"
+                                                           Foreground="#6B7280" />
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
 
-                    <Border Grid.Row="2" BorderBrush="#F3F4F6" BorderThickness="0,1,0,0" Padding="12,10">
-                        <Button x:Name="ImportButton" Content="导入脚本" Style="{StaticResource FlatButton}"
-                                IsEnabled="False" ToolTip="导入功能将在下一阶段接入" />
+                            <StackPanel x:Name="SiteEmptyPanel" VerticalAlignment="Center"
+                                        HorizontalAlignment="Center" Margin="20,0">
+                                <TextBlock Text="暂无站点" FontSize="14" FontWeight="SemiBold"
+                                           Foreground="#374151" HorizontalAlignment="Center" />
+                                <TextBlock Text="添加站点并绑定身份&#10;同一网址可建多个入口，同时登录互不影响"
+                                           FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
+                                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="220" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="ScriptsEmptyPanel" VerticalAlignment="Center"
+                                    HorizontalAlignment="Center" Margin="20,0">
+                            <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#374151" HorizontalAlignment="Center" />
+                            <TextBlock Text="导入的 .user.js 会出现在这里，按导入顺序注入"
+                                       FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
+                                       TextWrapping="Wrap" TextAlignment="Center" MaxWidth="210" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Row="2" BorderBrush="#F3F4F6" BorderThickness="0,1,0,0" Padding="12,9">
+                        <Grid>
+                            <Grid x:Name="SiteActions" Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="添加站点" Click="AddSite_Click"
+                                            Style="{StaticResource FlatButton}" />
+                                    <Button x:Name="EditSiteButton" Content="编辑" Click="EditSite_Click"
+                                            Style="{StaticResource FlatButton}" Width="52" Margin="8,0,0,0"
+                                            IsEnabled="False" />
+                                    <Button x:Name="DeleteSiteButton" Content="删除" Click="DeleteSite_Click"
+                                            Style="{StaticResource FlatButton}" Width="52" Margin="8,0,0,0"
+                                            IsEnabled="False" />
+                                </StackPanel>
+                                <Button x:Name="OpenSiteButton" Content="打开" Click="OpenSite_Click"
+                                        Style="{StaticResource PrimaryButton}" Width="64"
+                                        HorizontalAlignment="Right" IsEnabled="False" />
+                            </Grid>
+
+                            <Button x:Name="ImportButton" Content="导入脚本"
+                                    Style="{StaticResource FlatButton}" IsEnabled="False"
+                                    ToolTip="导入功能将在下一阶段接入" />
+                        </Grid>
                     </Border>
                 </Grid>
             </Border>

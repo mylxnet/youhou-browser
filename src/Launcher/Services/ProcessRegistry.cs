@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+
+namespace YouhouApp.Services
+{
+    public sealed class ProcessRegistry
+    {
+        private readonly object _lock = new object();
+        private readonly Dictionary<string, Process> _running =
+            new Dictionary<string, Process>(StringComparer.OrdinalIgnoreCase);
+
+        public bool AnyRunning
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _running.Values.Any(IsAlive);
+                }
+            }
+        }
+
+        public bool IsRunning(string identityId)
+        {
+            lock (_lock)
+            {
+                Process process;
+                return _running.TryGetValue(identityId, out process) && IsAlive(process);
+            }
+        }
+
+        public void Track(string identityId, Process process)
+        {
+            process.EnableRaisingEvents = true;
+            process.Exited += (sender, args) =>
+            {
+                lock (_lock)
+                {
+                    Process current;
+                    if (_running.TryGetValue(identityId, out current) && ReferenceEquals(current, process))
+                    {
+                        _running.Remove(identityId);
+                    }
+                }
+            };
+
+            lock (_lock)
+            {
+                _running[identityId] = process;
+            }
+        }
+
+        public int CloseAll(TimeSpan grace)
+        {
+            List<Process> snapshot;
+            lock (_lock)
+            {
+                snapshot = _running.Values.ToList();
+                _running.Clear();
+            }
+
+            int closed = 0;
+            foreach (var process in snapshot)
+            {
+                try
+                {
+                    if (!IsAlive(process))
+                    {
+                        continue;
+                    }
+                    process.CloseMainWindow();
+                    if (!process.WaitForExit((int)grace.TotalMilliseconds))
+                    {
+                        KillTree(process.Id);
+                        process.WaitForExit(2000);
+                    }
+                    closed++;
+                }
+                catch
+                {
+                    // 单个进程关闭失败不影响其它进程
+                }
+            }
+            return closed;
+        }
+
+        private static bool IsAlive(Process process)
+        {
+            try
+            {
+                return process != null && !process.HasExited;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void KillTree(int pid)
+        {
+            try
+            {
+                var info = new ProcessStartInfo("taskkill", "/PID " + pid + " /T /F")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                Process.Start(info);
+            }
+            catch
+            {
+                try
+                {
+                    Process.GetProcessById(pid).Kill();
+                }
+                catch
+                {
+                }
+            }
+        }
+    }
+}
