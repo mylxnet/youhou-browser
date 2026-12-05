@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
+using YouhouApp.Models;
 using YouhouApp.Services;
 
 namespace YouhouConsoleTests
@@ -40,6 +42,8 @@ namespace YouhouConsoleTests
                 Run("导入与同名覆盖", TestImportFlow);
                 Run("备份保留数量", TestBackupRetention);
                 Run("脚本删除", TestScriptDelete);
+                Run("扩展脚本同步", TestScriptSync);
+                Run("manifest 生成", TestManifest);
                 Run("真实 gkexam 脚本（可选）", TestRealGkexam);
                 Run("进程登记与关闭", TestProcessRegistry);
             }
@@ -470,6 +474,108 @@ namespace YouhouConsoleTests
             string dir = Path.Combine(paths.BackupDir, "scripts", baseName);
             Check(Directory.Exists(dir) && Directory.GetFiles(dir, "*.user.js").Length == 1,
                 "删除前应备份源文件");
+        }
+
+        private static ScriptEntry AddScript(AppPaths paths, AppConfig config, string name, string runAt,
+            int order, bool enabled, string fileName, bool writeFile = true)
+        {
+            var entry = new ScriptEntry
+            {
+                name = name,
+                version = "1.0.0",
+                file = fileName,
+                matches = new List<string> { "https://exam.example.com/*" },
+                runAt = runAt,
+                order = order,
+                enabled = enabled,
+                size = 16
+            };
+            config.scripts.Add(entry);
+            if (writeFile)
+            {
+                File.WriteAllBytes(Path.Combine(paths.ScriptsDir, fileName),
+                    Encoding.UTF8.GetBytes("// " + name + "\n"));
+            }
+            return entry;
+        }
+
+        private static void TestScriptSync()
+        {
+            var paths = NewPaths("sync");
+            var config = ConfigService.CreateDefault();
+            AddScript(paths, config, "甲", "document-idle", 1, true, "s_11111111.user.js");
+            AddScript(paths, config, "乙", "document-start", 2, true, "s_22222222.user.js");
+            AddScript(paths, config, "丙", "document-idle", 3, false, "s_33333333.user.js");
+            File.WriteAllText(Path.Combine(paths.ExtScriptsDir, "s_99999999.user.js"), "stale");
+
+            var service = new ScriptLibraryService();
+            var sync = service.Sync(paths, config);
+            Check(sync.Ok, "同步应成功：" + sync.Error);
+            Check(sync.Copied == 2, "应复制 2 个启用脚本");
+            Check(sync.Removed == 1, "应清理 1 个过期脚本");
+            Check(sync.Total == 2, "同步总数应为 2");
+            Check(File.Exists(Path.Combine(paths.ExtScriptsDir, "s_11111111.user.js")), "启用脚本应进入 ext/scripts");
+            Check(File.Exists(Path.Combine(paths.ExtScriptsDir, "s_22222222.user.js")), "第二个启用脚本应进入 ext/scripts");
+            Check(!File.Exists(Path.Combine(paths.ExtScriptsDir, "s_33333333.user.js")), "禁用脚本不应同步");
+            Check(!File.Exists(Path.Combine(paths.ExtScriptsDir, "s_99999999.user.js")), "过期脚本应被清理");
+
+            var again = service.Sync(paths, config);
+            Check(again.Copied == 0 && again.Removed == 0, "重复同步应无变化");
+
+            File.WriteAllBytes(Path.Combine(paths.ScriptsDir, "s_11111111.user.js"), Encoding.UTF8.GetBytes("// changed"));
+            var changed = service.Sync(paths, config);
+            Check(changed.Copied == 1, "内容变化应重新复制");
+            Check(File.ReadAllText(Path.Combine(paths.ExtScriptsDir, "s_11111111.user.js")) == "// changed",
+                "ext 中内容应更新");
+
+            AddScript(paths, config, "缺失", "document-idle", 5, true, "s_44444444.user.js", false);
+            var missing = service.Sync(paths, config);
+            Check(missing.Warnings.Any(w => w.Contains("缺失")), "缺失源文件应给出警告");
+            Check(!File.Exists(Path.Combine(paths.ExtScriptsDir, "s_44444444.user.js")), "缺失源文件不应复制");
+        }
+
+        private static void TestManifest()
+        {
+            var paths = NewPaths("manifest");
+            var config = ConfigService.CreateDefault();
+            AddScript(paths, config, "空闲", "document-idle", 1, true, "s_aaaa0001.user.js");
+            AddScript(paths, config, "启动", "document-start", 2, true, "s_aaaa0002.user.js");
+            AddScript(paths, config, "结束", "document-end", 3, true, "s_aaaa0003.user.js");
+            AddScript(paths, config, "空闲先", "document-idle", 0, true, "s_aaaa0004.user.js");
+            AddScript(paths, config, "停用", "document-start", 0, false, "s_aaaa0005.user.js");
+            AddScript(paths, config, "缺失", "document-idle", 9, true, "s_aaaa0006.user.js", false);
+
+            var result = new ManifestService().Generate(paths, config);
+            Check(result.Ok, "manifest 应生成成功：" + result.Error);
+            Check(result.ScriptCount == 4, "应写入 4 个启用且存在的脚本");
+            Check(File.Exists(result.Path), "manifest.json 应存在");
+            Check(!File.Exists(result.Path + ".tmp"), "不应残留 .tmp");
+
+            byte[] raw = File.ReadAllBytes(result.Path);
+            Check(raw.Length < 3 || !(raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF),
+                "manifest 应为 UTF-8 无 BOM");
+
+            var json = JObject.Parse(File.ReadAllText(result.Path));
+            Check((int)json["manifest_version"] == 3, "manifest_version 应为 3");
+            var scripts = (JArray)json["content_scripts"];
+            Check(scripts.Count == 4, "content_scripts 应有 4 条");
+            Check((string)scripts[0]["js"][0] == "scripts/s_aaaa0002.user.js", "document-start 应排最前");
+            Check((string)scripts[1]["js"][0] == "scripts/s_aaaa0003.user.js", "document-end 应排第二");
+            Check((string)scripts[2]["js"][0] == "scripts/s_aaaa0004.user.js", "同 run-at 内 order 小者在前");
+            Check((string)scripts[3]["js"][0] == "scripts/s_aaaa0001.user.js", "同 run-at 内 order 大者在后");
+            Check((string)scripts[0]["run_at"] == "document_start", "run_at 应转为下划线形式");
+            Check((string)scripts[2]["run_at"] == "document_idle", "document-idle 应转为 document_idle");
+            Check((string)scripts[2]["world"] == "MAIN", "world 应为 MAIN");
+            Check(((JArray)scripts[2]["matches"]).Count == 1, "matches 应保留匹配规则");
+            Check(!scripts.Any(s => (string)s["js"][0] == "scripts/s_aaaa0005.user.js"), "禁用脚本不应写入");
+            Check(!scripts.Any(s => (string)s["js"][0] == "scripts/s_aaaa0006.user.js"), "缺失脚本不应写入");
+            Check(result.Warnings.Any(w => w.Contains("缺失")), "缺失脚本应给出警告");
+
+            var emptyPaths = NewPaths("manifest-empty");
+            var empty = new ManifestService().Generate(emptyPaths, ConfigService.CreateDefault());
+            Check(empty.Ok && empty.ScriptCount == 0, "空脚本库应生成空 manifest");
+            var emptyJson = JObject.Parse(File.ReadAllText(empty.Path));
+            Check(((JArray)emptyJson["content_scripts"]).Count == 0, "空 manifest 的 content_scripts 应为空数组");
         }
 
         private static void TestRealGkexam()

@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v0.4.0 | 2026-12-05 | M4：启用脚本同步到 ext、按 run-at + order 生成 MV3 manifest |
 | v0.3.0 | 2026-12-05 | M3：油猴脚本解析/导入/备份/启停，脚本库界面与同名冲突处理 |
 | v0.2.0 | 2026-12-05 | M2：配置持久化、站点增删改与身份绑定、身份管理、进程收口 |
 | v0.1.3 | 2026-12-05 | 站点绑定身份：同网址双入口可同时登录、互不影响 |
@@ -12,6 +13,22 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v0.4.0（2026-12-05）
+
+**新增**
+
+- `ScriptLibraryService`：启动时只同步启用且源文件存在的脚本到 `ext/scripts/`；内容逐字节比较，变化才复制；删除 `ext/scripts/` 中不在当前集合的 `.user.js`；复制走 `.tmp` + Replace/Move；缺失源文件给出警告；
+- `ManifestService`：生成最小 MV3 `ext/manifest.json`，`content_scripts` 按 `document_start` → `document_end` → `document_idle` 分组、组内按 `order` 升序，每条含 `matches`、`js`、`run_at`（下划线形式）、`world: "MAIN"`；UTF-8 无 BOM、原子替换；
+- 启动编排：加载配置后生成扩展并写日志（启用数、复制数、清理数）；内核运行中跳过同步；导入/启停在运行中只提示待生效，下次启动再落盘；
+- `test/ConsoleTests` 增至 17 组 / 149 项断言：同步复制/幂等/变更重拷/禁用排除/过期清理/缺失警告，manifest 排序、run_at 映射、world、空脚本库与无 BOM。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe 版本 0.4.0；
+- ConsoleTests：149 项断言全部通过；
+- 端到端实测：空库启动生成空 manifest；导入脚本运行中不改 `ext`；重启后复制 1 个脚本、manifest 含 1 条；禁用后重启清理 1 个脚本、manifest 回到空数组；
+- 截图更新为 v0.4.0：`doc/images/launcher-scripts.png`、`launcher-scripts-disabled.png`。
 
 ### v0.3.0（2026-12-05）
 

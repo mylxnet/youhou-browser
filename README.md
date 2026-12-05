@@ -5,8 +5,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20%28%E5%BE%85%E6%8E%A5%E5%85%A5%29-9CA3AF)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.3.0-0F766E)](CHANGELOG.md)
-[![Stage](https://img.shields.io/badge/Stage-M3%20%E8%84%9A%E6%9C%AC%E5%AF%BC%E5%85%A5-B45309)](doc/PROJECT_STATE.md)
+[![Version](https://img.shields.io/badge/Version-v0.4.0-0F766E)](CHANGELOG.md)
+[![Stage](https://img.shields.io/badge/Stage-M4%20%E6%89%A9%E5%B1%95%E4%B8%8E%20manifest-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -20,7 +20,7 @@
 - 站点可绑定身份：同一网址建两个入口、分别用两个账号同时登录，互不影响；
 - 绿色目录、免安装、免管理员，整个程序可放 U 盘带走。
 
-> 当前为 **M3 版本**：配置持久化、站点/身份管理、脚本导入与启停已可用；浏览器内核尚未接入，打开站点会提示安装内核。
+> 当前为 **M4 版本**：配置、站点/身份、脚本导入，以及启动时同步脚本并生成 MV3 扩展已可用；浏览器内核尚未接入，打开站点会提示安装内核。
 
 ### 🎯 核心特性
 
@@ -33,6 +33,7 @@
 | 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 规划中 |
 | 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
 | 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
+| 扩展生成 | 启动时把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
 | 多身份 | 每身份独立 `user-data-dir`，同网址双入口各登录一个账号 | 已完成 |
 
 ### 📸 界面
@@ -41,7 +42,7 @@
 |---|---|---|---|
 | ![脚本页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
-*M3：导入的脚本显示名称、版本、匹配数与启用状态；截图演示「界面导入测试 v1.2.3」启用与禁用*
+*M4：启动时日志显示扩展生成结果；截图演示「界面导入测试 v1.2.3」启用与禁用*
 
 ### 🚀 快速开始
 
@@ -83,7 +84,7 @@ NuGet 已配置华为云国内镜像（`NuGet.config`）。
 youhou/
 ├─ src/Launcher/           启动器源码
 │  ├─ Models/              配置数据模型
-│  ├─ Services/            配置、身份、站点、进程、内核启动、脚本解析与导入
+│  ├─ Services/            配置、身份、站点、进程、脚本解析/导入、扩展同步与 manifest
 │  ├─ ViewModels/          MVVM 视图模型（含脚本行）
 │  ├─ Interop/             Win32 窗口唤醒
 │  ├─ Assets/              应用图标
@@ -94,7 +95,7 @@ youhou/
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
 ├─ prototype/              界面原型（HTML）
-├─ test/ConsoleTests/      net48 控制台测试（116 项断言）
+├─ test/ConsoleTests/      net48 控制台测试（149 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
 ├─ config.json             站点/身份/设置（运行时生成，不入库）
@@ -146,7 +147,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M3** — config persistence, sites/identities, and script import with validation, backup and enable/disable; the browser kernel is not bundled yet.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M4** — config, sites/identities, script import with validation/backup, and generated MV3 extension synced at startup; the browser kernel is not bundled yet.
 
 ### Tech Stack
 

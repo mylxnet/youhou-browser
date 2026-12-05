@@ -19,6 +19,8 @@ namespace YouhouApp
         private readonly SiteService _siteService = new SiteService();
         private readonly ImportService _importService;
         private readonly ScriptService _scriptService = new ScriptService();
+        private readonly ScriptLibraryService _scriptLibrary = new ScriptLibraryService();
+        private readonly ManifestService _manifestService = new ManifestService();
         private readonly ProcessRegistry _registry;
         private readonly BrowserLauncher _launcher;
         private readonly MainViewModel _viewModel;
@@ -56,6 +58,49 @@ namespace YouhouApp
 
             _log.Info("配置已加载：身份 " + _config.identities.Count + " 个，站点 " +
                       _config.sites.Count + " 个，脚本 " + _config.scripts.Count + " 个");
+
+            BuildExtension();
+        }
+
+        private void BuildExtension()
+        {
+            if (_registry.AnyRunning)
+            {
+                _log.Info("内核运行中，跳过扩展同步");
+                return;
+            }
+
+            try
+            {
+                var sync = _scriptLibrary.Sync(_paths, _config);
+                if (!sync.Ok)
+                {
+                    _log.Warn("脚本同步失败：" + sync.Error);
+                    return;
+                }
+                foreach (var warning in sync.Warnings)
+                {
+                    _log.Warn(warning);
+                }
+
+                var manifest = _manifestService.Generate(_paths, _config);
+                if (!manifest.Ok)
+                {
+                    _log.Warn("manifest 生成失败：" + manifest.Error);
+                    return;
+                }
+                foreach (var warning in manifest.Warnings)
+                {
+                    _log.Warn(warning);
+                }
+
+                _log.Info("扩展已生成：启用脚本 " + manifest.ScriptCount + " 个，复制 " +
+                          sync.Copied + " 个，清理 " + sync.Removed + " 个");
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("扩展同步异常：" + ex.Message);
+            }
         }
 
         private void Logs_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)

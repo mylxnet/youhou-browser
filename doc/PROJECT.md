@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.3.0（M3 已实施） · 作者：by Mr lin · 日期：2026-12-05
+> 版本：v0.4.0（M4 已实施） · 作者：by Mr lin · 日期：2026-12-05
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -234,18 +234,20 @@ youhou/
 
 备份保留：每个脚本目录保留最近 3 份，超出按时间删除最旧。
 
-### 6.3 ScriptLibraryService
+### 6.3 ScriptLibraryService（v0.4.0 已实现）
 
-- `Sync(config)`：清空 `ext/scripts/` 下非当前集合文件，复制缺失或哈希变化的启用脚本；
-- 只在**启动前**执行；浏览器运行时不写 `ext/`，避免读到半成品；
-- 返回同步清单（文件数、字节数）供日志展示。
+- `Sync(paths, config)`：只处理启用且源文件存在的脚本；目标文件缺失或内容不同才复制；
+- 复制走 `dest.tmp` + `File.Replace`/`File.Move`，避免半成品；
+- 删除 `ext/scripts/` 下不在当前集合的 `.user.js`；
+- 源文件缺失的启用脚本跳过并返回警告；只在**启动时**执行，浏览器运行中不写 `ext/`。
 
-### 6.4 ManifestService
+### 6.4 ManifestService（v0.4.0 已实现）
 
-- 读取启用脚本，按 `@run-at` 优先级分组：`document_start` < `document_end` < `document_idle`；
-- 组内按 `order` 升序；
-- 每个脚本生成一条 `content_scripts`；`world` 规则见 §七；
-- 模板固定字段从 `manifest.template.json` 读取，写 `manifest.json.tmp` 后替换；
+- 读取启用且源文件存在的脚本，按 `@run-at` 优先级分组：`document_start` < `document_end` < `document_idle`；
+- 组内按 `order` 升序，再按文件名保证确定性；
+- 每个脚本生成一条 `content_scripts`，字段为 `matches`、`js`、`run_at`、`world: "MAIN"`；
+- 生成最小 MV3 manifest（`manifest_version`、`name`、`version`、`description`、`content_scripts`），UTF-8 无 BOM；
+- 写 `manifest.json.tmp` 后替换；
 - 扩展 `version` 固定 `1.0.0`（Manifest 版本只接受数字段，与应用版本解耦）。
 
 ### 6.5 IdentityService
@@ -462,6 +464,11 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | 同名冲突 | 同内容/更高版本/更低版本 | 幂等跳过；默认覆盖；弹窗选择另存或取消 |
 | 备份保留 | 同一脚本覆盖 4 次 | 备份目录只留最近 3 份 |
 | 脚本删除 | 删除已导入脚本 | 文件移入备份，配置条目移除 |
+| 扩展同步 | 2 启用 + 1 禁用 + 1 过期文件 | 只复制启用脚本，过期文件清除 |
+| 同步幂等 | 连续两次同步 | 第二次复制 0、清理 0 |
+| manifest 排序 | start/end/idle 混合、同组 order 不同 | start 最前，同组 order 小者在前 |
+| manifest 字段 | 正常脚本 | `world=MAIN`、`run_at` 下划线、无 BOM、无 `.tmp` |
+| 空脚本库 | 无启用脚本 | 生成空 `content_scripts` 数组 |
 
 命令：`dotnet run --project test/ConsoleTests -c Release`。
 
@@ -488,7 +495,7 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | M1 | 工程骨架、路径、日志、单实例 | 1.5 | 已完成 |
 | M2 | 配置、站点绑定身份、身份、进程管理 | 2 | 已完成 |
 | M3 | 解析、导入、备份、校验 | 2.5 | 已完成 |
-| M4 | 同步、manifest、扩展骨架 | 1.5 | 待开始 |
+| M4 | 同步、manifest、扩展骨架 | 1.5 | 已完成 |
 | M5 | 完整界面与状态机 | 2.5 | 待开始 |
 | M6 | 内核接入、打包、自测 | 2 | 待开始 |
 | 缓冲 | 环境与兼容问题 | 2 | — |
@@ -499,6 +506,8 @@ M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标
 M2 实际落地：`Models/`（AppConfig/IdentityEntry/SiteEntry/ScriptEntry）、`Services/`（ConfigService/IdentityService/SiteService/ProcessRegistry/BrowserLauncher）、站点与身份对话框；JSON 由 `Newtonsoft.Json` 13.0.3 读写（`System.Web.Extensions` 会触发 XAML 编译器缺少 System.Web 引用的问题）；`test/ConsoleTests` 58 项断言通过，UI Automation 实测同网址双身份站点落盘与退出收口。
 
 M3 实际落地：`Services/`（UserscriptParser/ImportService/ScriptStorage/ScriptService）、`ViewModels/ScriptRow`、`ScriptConflictWindow` 与脚本页；解析覆盖 E-IMP-001～022，导入支持同内容幂等、同名覆盖/另存/取消、覆盖前备份保留 3 份、脚本原子写与删除入备份；`test/ConsoleTests` 扩至 14 组 / 116 项断言，UI Automation 经真实文件对话框导入并禁用后回读配置通过。
+
+M4 实际落地：`ScriptLibraryService`（同步/清理/内容比较/原子复制/缺失警告）与 `ManifestService`（run-at 分组、order 排序、world MAIN、无 BOM、原子替换）；启动时生成扩展并记录启用/复制/清理数量，运行中改动只提示待生效；`test/ConsoleTests` 17 组 / 149 项断言，端到端实测空库→导入→重启同步→禁用→重启清理全链路通过。
 
 ## 十六、风险与对策
 
@@ -583,7 +592,13 @@ public static void ScriptStorage.Write(AppPaths paths, string fileName, byte[] c
 public static void ScriptStorage.MoveToBackup(AppPaths paths, string fileName);
 ```
 
-`IManifestService` / 脚本同步仍在 M4 设计阶段。
+M4 实现签名：
+
+```csharp
+public ScriptSyncResult ScriptLibraryService.Sync(AppPaths paths, AppConfig config);
+public ManifestResult ManifestService.Generate(AppPaths paths, AppConfig config);
+public static string ManifestService.ToManifestRunAt(string runAt);
+```
 
 ### C. 默认配置生成
 
