@@ -22,6 +22,7 @@ namespace YouhouApp
         private readonly ScriptLibraryService _scriptLibrary = new ScriptLibraryService();
         private readonly ManifestService _manifestService = new ManifestService();
         private readonly ProcessRegistry _registry;
+        private readonly WindowTitleService _titles;
         private readonly BrowserLauncher _launcher;
         private readonly MainViewModel _viewModel;
 
@@ -40,7 +41,8 @@ namespace YouhouApp
             _siteService = new SiteService(paths, log);
             _importService = new ImportService(paths);
             _registry = new ProcessRegistry();
-            _launcher = new BrowserLauncher(paths, log, _registry);
+            _titles = new WindowTitleService(_registry, log);
+            _launcher = new BrowserLauncher(paths, log, _registry, _titles);
             _viewModel = new MainViewModel(paths, log);
 
             DataContext = _viewModel;
@@ -54,7 +56,7 @@ namespace YouhouApp
 
             TabScripts.Checked += (sender, args) => ShowScripts();
             TabSites.Checked += (sender, args) => ShowSites();
-            ShowScripts();
+            ShowSites();
 
             _log.Info("配置已加载：身份 " + _config.identities.Count + " 个，站点 " +
                       _config.sites.Count + " 个，脚本 " + _config.scripts.Count + " 个");
@@ -366,7 +368,7 @@ namespace YouhouApp
             LaunchResult result;
             try
             {
-                result = _launcher.Launch(row.Id, row.IdentityId, row.Url);
+                result = _launcher.Launch(row.Id, row.IdentityId, row.Url, row.IdentityName);
             }
             catch (Exception ex)
             {
@@ -627,6 +629,12 @@ namespace YouhouApp
         {
             _log.Error(title + "：" + ex.Message);
             MessageBox.Show(ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _titles.Dispose();
+            base.OnClosed(e);
         }
 
         protected override void OnClosing(CancelEventArgs e)

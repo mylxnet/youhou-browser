@@ -1,10 +1,66 @@
 # 项目状态与交接
 
-> 版本：v0.6.0（M5.1 站点隔离） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v0.6.3（M7 便携包） · 作者：by Mr lin · 更新：2026-12-06
 
 ## 当前阶段
 
-档案隔离从「每身份」升级为「站点 × 身份」：同一网址的两个入口即使绑定不同身份，也分别使用 `profiles/<站点>/<身份>/` 与独立内核进程；真实内核探针实测首次 `PREV-none`、复开 `PREV-A`，两档案互不串。程序目录不可写时直接报错退出，取消 `%LOCALAPPDATA%` 回退，所有数据只落在便携目录。**未打包；v0.5.0 与 v0.6.0 均未提交**。
+便携包已更新为 `dist/YouhouApp-v0.6.3-win64/` 与同名 `.zip`：启动默认进入站点页；浏览器窗口标题（任务栏悬停名称）追加身份名，并在页面换标题后自动补回。v0.6.3 已用真实内核在本地页验证，zip 解压后的正式包也已冒烟通过；v0.6.1、v0.6.2、v0.6.3 尚未提交。**目标机验收与真实业务站点登录验收待做**。
+
+## 今日开发收尾（2026-12-06）
+
+**目标**：在 v0.6.0 基础上完成界面易用性调整、任务栏身份标识和可交付便携包，并核对已有部署的升级方式。
+
+**过程与步骤**
+
+1. 评估「设置」按钮：确认当前只是禁用占位（`IsEnabled=False`），`logKeepDays` 仅存配置、尚无清理实现；本轮不改代码。
+2. v0.6.1 便携包：把 M7 交付物定稿为 `exe + config + Newtonsoft.Json.dll + chromium/ + LICENSES/ + README.txt`；修复新档案首启时导航命令早于实例通道就绪导致的空白页（`WaitForWindow` 后等 1.5 秒）；目录包与 zip 解压副本分别实跑。
+3. v0.6.2 默认站点页：左栏标签改为「站点」在前、「脚本」在后，启动调用 `ShowSites()`；UI Automation 验证默认选中站点页；便携包重打。
+4. v0.6.3 任务栏身份名：
+   - 先澄清「浏览器名称」指任务栏图标悬停名称，即窗口标题，不是网页标题；
+   - 新增 `WindowTitleService`，每 600ms 给已登记档案的可见顶层窗口补写 ` - 身份名`；
+   - `AppendIdentity` 保证幂等；身份重命名时替换旧后缀，不叠加；
+   - `BrowserLauncher.Launch` 传入身份显示名，`ProcessRegistry` 提供运行中快照；
+   - 用本地页模拟页面换标题，验证身份名自动补回；正式 zip 包再启动冒烟。
+5. 交付核对：Release 构建 0 警告 0 错误；控制台测试 17 组 / 164 项断言；核对 `D:\mysoft\YouhouApp`（v0.6.2）与 v0.6.3 包，`Launcher.exe.config`、`Newtonsoft.Json.dll`、`chromium.exe` 哈希一致，配置 schema 均为 3，升级只需替换 `Launcher.exe`。
+6. 文档同步：CHANGELOG、README、DESIGN、PROJECT、PROJECT_STATE 更新到 v0.6.3，并记录本次收尾信息。
+
+**今日完成清单**
+
+- [x] 确认「设置」按钮为占位，未接入功能
+- [x] 标签顺序对调，启动默认进入站点页（v0.6.2）
+- [x] 窗口标题（任务栏悬停名称）追加身份名并自动补回（v0.6.3）
+- [x] 新增标题拼接/去重/重命名单元断言
+- [x] Release 构建、164 项断言、真实内核验证通过
+- [x] 产出 v0.6.1/v0.6.2/v0.6.3 便携包目录与 zip
+- [x] v0.6.3 正式 zip 包解压启动冒烟通过
+- [x] 核对已有部署升级路径与文件差异
+- [x] 文档与版本号同步
+- [ ] 提交 v0.6.1 + v0.6.2 + v0.6.3（待授权）
+- [ ] 把 v0.6.3 的 `Launcher.exe` 替换到 `D:\mysoft\YouhouApp`（待执行）
+- [ ] 目标机与真实业务站点双账号验收
+
+**今日交付物**
+
+| 版本 | 路径 | 大小（字节） | SHA256 |
+|---|---|---|---|
+| v0.6.1 | `dist/YouhouApp-v0.6.1-win64.zip` | 494,290,751 | `5ED421E34223802C0B9DA9FD204C89E6FF58D83D70F3C758BB5E4AAF65BBF013` |
+| v0.6.2 | `dist/YouhouApp-v0.6.2-win64.zip` | 494,290,756 | `3DBBA3FF287837B13F906A625037F814CC79AD9F97FC51949A5B413ABBB3CC2B` |
+| v0.6.3 | `dist/YouhouApp-v0.6.3-win64.zip` | 494,292,057 | `B6847826B9FCF89A5AF3D3A35A3F7D676D39A3C8E19B920A3891A17671E40938` |
+
+**风险与遗留**
+
+- 身份名在页面换标题后最多约 600ms 内恢复，期间任务栏悬停可能短暂缺少身份名；
+- 正式包只做了启动冒烟，未在包内打开业务站点做完整登录验收；
+- v0.6.1～v0.6.3 均未提交、未推送、未打标签；
+- `dist/` 下保留三代包，尚未清理旧版本；
+- 跨机/跨 Windows 用户拷贝时登录态受 DPAPI 绑定限制，需重新登录。
+
+**下一步**
+
+1. 授权后合并提交 v0.6.1 + v0.6.2 + v0.6.3，并补发布说明；
+2. 关闭启动器与全部浏览器窗口，按最小升级方案只替换 `D:\mysoft\YouhouApp\Launcher.exe`，先备份 `config.json`、`data`、`profiles`；
+3. 在目标机/U 盘做真实业务站点双账号登录、脚本注入、退出收口验收；
+4. 视反馈进入 M6：完整界面状态机、错误提示、「立即重启内核」与 `.zip` 批量导入。
 
 ## 已完成
 
@@ -47,6 +103,21 @@
    - 删除身份时清理各站点遗留同名档案至 `data/backup/deleted-profiles/`；
    - 取消 `%LOCALAPPDATA%` 回退，程序目录不可写即报错退出；
    - `test/ConsoleTests`：17 组 / 160 项断言；真实内核双入口隔离实测通过。
+10. M7（便携包，v0.6.1）：
+   - 产出 `dist/YouhouApp-v0.6.1-win64/`（exe + config + Newtonsoft.Json.dll + `chromium/` + `LICENSES/` + `README.txt`）与 zip（494,290,751 字节，SHA256 `5ED421E3...BBF013`）；
+   - 许可证：对应 revision `da5d17c...` 的 Chromium BSD 全文、Newtonsoft MIT、`NOTICE.txt`；说明该快照未内置 `LICENSES.chromium.html`、credits 页为示例模板；
+   - 修复新档案首启时第二次导航早于实例通道就绪导致空白页：`WaitForWindow` 后等待 1.5 秒；
+   - 包目录与 zip 解压副本分别实跑通过（`PACK-OK`、包内档案、退出码 0、内核 0 个）。
+11. v0.6.2（默认站点页）：
+   - 左栏标签顺序改为「站点」在前、「脚本」在后；启动调用 `ShowSites()`，默认显示站点列表与站点操作按钮；
+   - UI Automation 实测 `TabSites selected=True`、`TabScripts selected=False`，首屏截图见 `_scratch` 临时文件（未入库）；
+   - 便携包重打为 `dist/YouhouApp-v0.6.2-win64/` 与 zip（494,290,756 字节，SHA256 `3DBBA3FF...BCC2B`），解压启动日志 v0.6.2、退出码 0。
+12. v0.6.3（窗口身份标识）：
+   - 新增 `WindowTitleService`：每 600ms 遍历已登记档案的可见顶层窗口，把标题补成 `页面标题 - Chromium - 身份名`；
+   - 只改系统窗口标题，不改网页 `document.title`；页面自身换标题后自动补回；
+   - `BrowserLauncher.Launch` 增加可选身份名并注册到标题服务；ProcessRegistry 增加运行中档案快照；
+   - 真实内核实测：`UH-TITLE-ONE - Chromium - 管理员`，页面改为 `UH-TITLE-TWO` 后变为 `UH-TITLE-TWO - Chromium - 管理员`；
+   - 便携包重打为 `dist/YouhouApp-v0.6.3-win64/` 与 zip（494,292,057 字节，SHA256 `B6847826...E40938`）。
 
 ## 关键决策
 
@@ -79,8 +150,57 @@
 | 2026-12-06 | 纯便携：不可写则报错退出 | 用户要求所有文件留在便携包；写入 `%LOCALAPPDATA%` 会脱离 U 盘 |
 | 2026-12-06 | 复开同档案不再强制新窗口 | `--new-window` 在该快照上把新窗口放到屏幕外（x=1888）；改为同窗口新标签，会话连续且可见 |
 | 2026-12-06 | 删除站点/身份把档案移入备份 | 保留登录态可恢复，避免误删；删除站点还要求对应档案全部关闭 |
+| 2026-12-06 | 便携包以目录为源、zip 为交付 | 目录便于直接试跑；zip 便于拷贝分发；两者内容一致并分别实测 |
+| 2026-12-06 | 内核许可附 BSD 全文 + NOTICE，不伪造 credits | 该快照未内置 `LICENSES.chromium.html` 且 credits 关闭；BSD 要求保留版权与许可，NOTICE 说明第三方组件与获取源码方式 |
+| 2026-12-06 | 启动默认进入站点页，站点标签排在脚本之前 | 打开站点是主流程，脚本导入属低频配置；默认页直接呈现可打开的入口 |
+| 2026-12-06 | 窗口标题追加身份名，由启动器定时补写 | 内核不提供按档案设置产品名的参数；任务栏悬停名称即窗口标题，定时补写可在页面换标题后恢复，且不污染网页标题 |
 
 ## 验证记录
+
+### v0.6.3 窗口身份标识（2026-12-06）
+
+环境：Windows 10.0.29639 x64，.NET SDK 8.0.424，Chromium 161.0.8203.0；本地 Node 页初始标题 `UH-TITLE-ONE`，4 秒后改为 `UH-TITLE-TWO`。真实内核测试时本机已有 `D:\mysoft\YouhouApp` 实例占用单实例，故使用 `_scratch` 内仅改互斥名的同源临时构建；该实例退出后，又用 zip 解压出的正式包做了一次启动冒烟。
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| Release 构建 | 通过 | 0 警告 0 错误；exe FileVersion 0.6.3.0 |
+| 控制台测试 | 通过 | 17 组 / 164 项断言，0 失败（新增标题拼接、去重与重命名替换） |
+| 初始标题 | 通过 | `UH-TITLE-ONE - Chromium - 管理员` |
+| 页面改标题后补回 | 通过 | 页面 4 秒后改为 `UH-TITLE-TWO`，标题变为 `UH-TITLE-TWO - Chromium - 管理员` |
+| 不污染网页标题 | 通过 | 只调用 `SetWindowText`；页面 `document.title` 仍为脚本设置值 |
+| 退出收口 | 通过 | 退出码 0；内核根进程 0 个 |
+| 便携包 | 通过（内容核对） | `YouhouApp-v0.6.3-win64` 含 exe/DLL/chromium/LICENSES/README；zip 494,292,057 字节，SHA256 `B6847826B9FCF89A5AF3D3A35A3F7D676D39A3C8E19B920A3891A17671E40938` |
+| 包运行冒烟 | 通过 | zip 解压到 `_scratch` 后启动：默认选中站点页（`TabSites` 选中、`TabScripts` 未选中），退出码 0，内核进程 0 个 |
+
+### v0.6.2 界面调整（2026-12-06）
+
+环境：Windows 10.0.29639 x64，.NET SDK 8.0.424；源码构建与 zip 解压包各启动一次。
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| Release 构建 | 通过 | 0 警告 0 错误；exe FileVersion 0.6.2.0 |
+| 控制台测试 | 通过 | 17 组 / 160 项断言，0 失败 |
+| 默认标签 | 通过 | UI Automation：`TabSites selected=True`、`TabScripts selected=False` |
+| 默认内容 | 通过 | 首屏截图显示站点列表与「添加站点/编辑/删除/打开」，标签为「站点｜脚本」 |
+| 包解压启动 | 通过 | 日志「启动器启动 v0.6.2」；内核路径为包内 `chromium\chromium.exe` |
+| 退出收口 | 通过 | 退出码 0；无 Launcher 与 chromium 残留进程 |
+| 压缩包指纹 | 通过 | 494,290,756 字节；SHA256 `3DBBA3FF287837B13F906A625037F814CC79AD9F97FC51949A5B413ABBB3CC2B` |
+
+### M7（2026-12-06）
+
+环境：Windows 10.0.29639 x64，.NET SDK 8.0.424，Chromium 161.0.8203.0，本地 Node 静态页；分别在 `dist/YouhouApp-v0.6.1-win64/` 与 zip 解压副本中运行 `Launcher.exe`。
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| Release 构建 | 通过 | 0 警告 0 错误；exe FileVersion 0.6.1.0 |
+| 控制台测试 | 通过 | 17 组 / 160 项断言，0 失败 |
+| 包内容 | 通过 | `Launcher.exe`、`Launcher.exe.config`、`Newtonsoft.Json.dll`、`chromium/`（30 项）、`LICENSES/`（3 项）、`README.txt` |
+| 目录包实跑 | 通过 | 窗口标题 `PACK-OK`；内核根为 `包内\chromium\chromium.exe` |
+| 档案落点 | 通过 | `包内\profiles\site_pack01\default` 生成 `Local State` / `Default` |
+| 退出收口 | 通过 | `EXIT code=0`；包内核根进程 0 个 |
+| zip 解压实跑 | 通过 | 解压到临时目录后重复上述流程，结果同上；`PACK TEST PASS` |
+| 首启导航修复 | 通过 | 未加等待时首开出现空白「无标题」；加 1.5 秒后新档案首开即加载页面 |
+| 压缩包指纹 | 通过 | 494,290,751 字节；SHA256 `5ED421E34223802C0B9DA9FD204C89E6FF58D83D70F3C758BB5E4AAF65BBF013` |
 
 ### M5.1（2026-12-06）
 
@@ -211,25 +331,32 @@
 | 连续写日志后启动器消失 | 同步 `ScrollIntoView` 在布局中重入触发 ItemsControl 不一致；异常处理里写日志再次触发 | 滚动改为 Background 优先级异步；异常与退出补日志 |
 | 启动器日志提示未找到内核 | `AppPaths` 以 exe 所在目录为根，不是仓库根 | 内核放 `Launcher.exe` 同级 `chromium\`；开发时可在 bin 目录建 junction |
 | 复开站点后新窗口「消失」 | `--new-window` 在该内核/分辨率下把新窗口放到屏幕外（x=1888） | 不再传 `--new-window`，复用进程并在原窗口新标签打开 URL |
+| 便携包首次打开是空白「无标题」 | 新档案首个窗口出现时，第二个进程的导航命令可能早于实例通道就绪；U 盘/新目录更慢 | `WaitForWindow` 后等待 1.5 秒再导航；新档案仍会先短暂出现空白新标签页 |
+| 批量替换 README 版本号后出现乱码、丢 emoji | Windows PowerShell 5.1 的 `Get-Content`/`Set-Content` 按 GBK 解码 UTF-8 文件 | 从 `git show HEAD:README.md` 恢复，再用编辑器逐处精确替换，不对整文件转码 |
+| 标题功能需要启动第二个实例但被挡 | 单实例互斥 `Local\YouhouApp.Launcher` 已被运行中的 `D:\mysoft\YouhouApp` 占用 | 复制源码到 `_scratch`，仅改互斥名构建测试，不关闭用户实例；其退出后再用正式包补冒烟 |
 
 ## 已知限制
 
-1. 内核为 devel 快照 161.0.8203.0，未在目标机与真实业务站点上验收；
-2. 快照缺少 `LICENSES.chromium.html`，打包时必须补齐 Chromium 许可文件；
+1. 内核为 devel 快照 161.0.8203.0，未在目标机与真实业务站点上验收；便携包仅在本机自测；
+2. 快照缺少 `LICENSES.chromium.html`，credits 页为示例模板；当前以对应 revision 的 BSD 全文 + NOTICE 替代，如需完整第三方清单需换带 `generate_about_credits` 的构建；
 3. 全新档案首次打开会先留下一个空白「新标签页」，随后在同一窗口打开站点；
 4. 「待生效」目前是状态栏提示，尚无「立即重启内核」按钮；
 5. `.zip` 批量导入未实现，仅支持多选 `.user.js`；
 6. 同档案再次打开在已运行窗口新标签打开，但「已开站点 → 切前台」未做精确窗口聚焦；
 7. 只读目录的报错退出仅代码与单测覆盖，未在真实只读 U 盘验收；
-8. 未打包、v0.5.0/v0.6.0 未提交、未做目标机验收；
+8. v0.6.1、v0.6.2、v0.6.3 尚未提交；目标机验收未做；
 9. 档案隔离已用探针脚本与本地页验证，真实业务站点的账号登录仍需人工验收；
-10. 目标机 Windows 版本、打印需求、应用名与图标待最终确认（图标为占位版）。
+10. 目标机 Windows 版本、打印需求、应用名与图标待最终确认（图标为占位版）；
+11. 登录 Cookie 与密码保存受 Windows DPAPI 用户绑定，换机/换用户不通用；密码管理为各档案独立 `Login Data`，无主密码；
+12. 身份名通过系统窗口标题补写实现：页面自身换标题后最多约 600ms 内恢复；不影响网页 `document.title`，也不改内核产品名；
+13. 顶栏「设置」按钮仍是禁用占位，未提供设置界面；`logKeepDays` 只保存配置，尚无按天清理日志的实现。
 
 ## 下一步
 
-1. M6 完整界面状态机与错误提示；补「立即重启内核」按钮与 `.zip` 批量导入；
-2. M7 打包（exe 带版本号、内核 + 许可文件随包）、目标机验收与 README 定稿；
-3. 首次打开后自动关闭空白新标签页（可选优化）。
+1. 目标机验收：拷贝 zip 到目标机/U 盘实跑，验证内核、脚本注入、双账号登录与退出收口；
+2. M6 完整界面状态机与错误提示；补「立即重启内核」按钮与 `.zip` 批量导入；
+3. 真实业务站点登录验收；首次打开后自动关闭空白新标签页（可选）；
+4. 视授权提交 v0.6.1 + v0.6.2 + v0.6.3 并定稿发布说明。升级已有部署时通常只需替换 `Launcher.exe`。
 
 ## 常用命令
 
@@ -240,9 +367,13 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 # 运行
 src\Launcher\bin\Release\net48\Launcher.exe
 
-# 测试（17 组 / 160 项断言）
+# 测试（17 组 / 164 项断言）
 dotnet run --project test/ConsoleTests -c Release
 
 # 查看日志（构建产物目录内）
 type src\Launcher\bin\Release\net48\logs\app-*.log
+
+# 便携包（不入库）
+dir dist\YouhouApp-v0.6.3-win64
+Get-FileHash dist\YouhouApp-v0.6.3-win64.zip -Algorithm SHA256
 ```

@@ -270,6 +270,15 @@ namespace YouhouConsoleTests
             Check(BrowserLauncher.ProfileKey(siteId, "default") !=
                   BrowserLauncher.ProfileKey("site_ffffff", "default"), "档案键应按站点区分");
 
+            Check(WindowTitleService.AppendIdentity("页面 - Chromium", "管理员") ==
+                  "页面 - Chromium - 管理员", "窗口标题应追加身份名");
+            Check(WindowTitleService.AppendIdentity("页面 - Chromium - 管理员", "管理员") ==
+                  "页面 - Chromium - 管理员", "已含身份名时不应重复追加");
+            Check(WindowTitleService.AppendIdentity("页面 - Chromium", "") ==
+                  "页面 - Chromium", "身份名为空时保持原标题");
+            Check(WindowTitleService.AppendIdentity("页面 - Chromium - 旧名", "新名", "旧名") ==
+                  "页面 - Chromium - 新名", "身份重命名应替换旧身份名而非叠加");
+
             var registry = new ProcessRegistry();
             var launcher = new BrowserLauncher(paths, new LogService(paths), registry);
             var result = launcher.Launch(siteId, "default", SameUrl);

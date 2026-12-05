@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.6.0（M5.1 站点隔离） · 作者：by Mr lin · 日期：2026-12-06
+> 版本：v0.6.3（M7 便携包） · 作者：by Mr lin · 日期：2026-12-06
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -95,6 +95,7 @@ youhou/
 │   │   ├─ IdentityService.cs     身份 CRUD
 │   │   ├─ BrowserLauncher.cs     参数拼装、进程启动
 │   │   ├─ ProcessRegistry.cs     进程跟踪与统一关闭
+│   │   ├─ WindowTitleService.cs  窗口标题追加身份名
 │   │   └─ LogService.cs          文件日志 + UI 环形缓冲
 │   ├─ ViewModels/MainViewModel.cs
 │   └─ Assets/app.ico
@@ -283,6 +284,7 @@ chromium.exe
 - `ProcessStartInfo`: `UseShellExecute=false`，`WorkingDirectory=<root>`，参数逐个加引号；
 - 启动后记录 `profileKey (siteId/identityId) → rootPid`；`WaitForExit` 异步监听，退出码写日志；
 - 同一档案再次启动：Chromium 自行复用现有实例，URL 在已开窗口的新标签打开（不强制另开窗口，避免新窗口落到屏幕外）；
+- 窗口标识：`WindowTitleService` 每 600ms 遍历已登记档案的可见顶层窗口，把标题补成 `页面标题 - Chromium - 身份名`；只改窗口标题，不改网页 `document.title`；
 - 删除站点：若该站点仍有档案在运行则拒绝；删除配置后把 `profiles/<siteId>/` 移入 `data/backup/deleted-sites/`；
 - 关闭：先 `CloseMainWindow()`，等 3 秒；未退则 `taskkill /PID <pid> /T /F`；
 - 启动器退出时若有档案运行：弹确认「一并关闭 / 取消」，确认后逐个关闭并等待退出。
@@ -416,11 +418,12 @@ chromium.exe
 ## 十二、UI 规格
 
 - 窗口 960×600，最小 880×560，PerMonitorV2 DPI；
-- 布局：顶栏（名称、版本、作者、身份、设置）；左侧（站点/脚本切换 + 列表 + 内核版本）；右侧（地址栏/详情 + 日志）；底部（状态、数据目录、运行身份）；
+- 布局：顶栏（名称、版本、作者、身份、设置）；左侧（站点/脚本切换 + 列表 + 内核版本），启动默认选中站点；右侧（地址栏/详情 + 日志）；底部（状态、数据目录、运行身份）；
 - 站点页：用户添加/编辑/删除站点（名称 + 地址 + 身份），列表项显示绑定身份；双击或按钮按绑定身份打开；不展示、不配置站点与脚本的绑定关系；
 - 状态：未启动 / 正在启动 / 就绪 / 有改动待生效；长操作按钮禁用；
 - 危险操作（删除脚本、删除身份、退出时关闭所有窗口）一律二次确认；
 - 版本号显示在署名之前：「vX.Y.Z · by Mr lin」；
+- 浏览器窗口标题追加身份名，便于任务栏悬停区分账号（格式 `页面标题 - Chromium - 身份名`）；
 - 图标：`Assets/app.ico`，待提供。
 
 ## 十三、构建与打包
@@ -431,19 +434,20 @@ pwsh scripts/fetch-kernel.ps1        # 按 tools/kernel.json 下载并校验 SHA
 # 2. 构建启动器
 dotnet build src/Launcher/Launcher.csproj -c Release
 # 3. 组装目录
-#    launcher.exe + chromium/ + ext/ + config 默认 + README
+#    dist/YouhouApp-v<版本>-win64/：Launcher.exe + Launcher.exe.config
+#    + Newtonsoft.Json.dll + chromium/ + LICENSES/ + README.txt
 # 4. 打包
-pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
+#    C:\Windows\System32\tar.exe -a -c -f dist\YouhouApp-v<版本>-win64.zip -C dist YouhouApp-v<版本>-win64
 ```
 
 约束：
 
 - 二进制、内核、profile 不入 git；
 - 打包脚本与 `tools/kernel.json` 保留；
-- 交付包内启动器改名 `YouhouApp_v<版本>.exe`（开发构建仍为 `Launcher.exe`）；
-- 附件名 ASCII，版本号写入 exe 属性、界面、README、zip 名；
+- 包内启动器保持 `Launcher.exe`，版本写入 exe 属性、界面、README 与包名；
+- 包名 ASCII，目录与 zip 同名；
 - 内核升级：替换 `chromium/`，保留 `profiles/` 与 `data/`；
-- 需随包保留 Chromium 的 `LICENSES.chromium.html`。
+- 随包附对应内核修订版的 BSD 全文、Newtonsoft MIT 与 `NOTICE.txt`；该快照未内置 `LICENSES.chromium.html`，已在 NOTICE 中说明来源与获取方式。
 
 ## 十四、测试方案
 
@@ -502,7 +506,7 @@ pwsh scripts/package.ps1             # 产出 dist/YouhouApp_vX.Y.Z.zip
 | M5 | 内核接入 | 1 | 已完成 |
 | M5.1 | 站点×身份档案隔离、纯便携路径 | 1 | 已完成 |
 | M6 | 完整界面与状态机 | 2.5 | 待开始 |
-| M7 | 打包与自测 | 1 | 待开始 |
+| M7 | 打包与自测 | 1 | 已完成（打包与自测；目标机验收待做） |
 | 缓冲 | 环境与兼容问题 | 2 | — |
 | 合计 | | 约 14 人日 | — |
 
@@ -518,6 +522,12 @@ M5 实际落地（v0.5.0）：官方 Chromium 快照 161.0.8203.0 放在 `Launch
 
 M5.1 实际落地（v0.6.0）：档案目录与进程登记键改为 `siteId/identityId`；`ProcessRegistry` 增加 `IsAnyRunning` 供删除站点时拦截运行中档案；`SiteService.Delete` 把整站档案移入 `data/backup/deleted-sites/`；`IdentityService.Delete` 清理各站点遗留同名档案至 `deleted-profiles/`；`PathService` 移除 LocalAppData 回退，探针失败直接抛错并在 `App` 中提示退出。`test/ConsoleTests` 17 组 / 160 项断言通过；真实内核实测同网址双入口（不同身份）互不串档，复开入口 A 会话延续为 `PREV-A`。
 
+M7 实际落地（v0.6.1）：生成 `dist/YouhouApp-v0.6.1-win64/` 与同名 zip（约 472 MB，SHA256 `5ED421E3...BBF013`），含启动器、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`README.txt`；包目录与 zip 解压副本分别实跑，页面标题 `PACK-OK`、档案落在包内 `profiles/site_pack01/default`、退出码 0 且内核进程清零。修复新档案首启时第二次导航可能早于实例通道就绪而丢失空白页的问题（`WaitForWindow` 后等待 1.5 秒）。内核快照未内置 `LICENSES.chromium.html` 与 credits 页，改附对应 revision 的 BSD 全文并在 NOTICE 说明。
+
+v0.6.2 界面调整：左栏标签顺序改为「站点」在前、「脚本」在后，启动默认进入站点页；版本升至 0.6.2，便携包重打为 `YouhouApp-v0.6.2-win64`（SHA256 `3DBBA3FF...BCC2B`），包解压启动日志为 v0.6.2、默认站点页、退出码 0。
+
+v0.6.3 窗口标识：新增 `WindowTitleService`，启动器为已登记档案的可见顶层窗口追加 ` - 身份名`（如 `页面标题 - Chromium - 管理员`），页面自身改标题后 600ms 内补回；不改网页 `document.title`。`test/ConsoleTests` 增至 17 组 / 164 项断言；真实内核本地页实测初始与改名后标题均带身份名，退出码 0、内核 0 个。
+
 ## 十六、风险与对策
 
 | 风险 | 影响 | 对策 |
@@ -528,7 +538,7 @@ M5.1 实际落地（v0.6.0）：档案目录与进程登记键改为 `siteId/ide
 | 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |
 | 站点会话策略导致双账号仍互踢 | 需求不达 | 真实账号先验证，再决定是否需站点侧配合 |
 | 用户导入恶意脚本 | 页面数据被读 | 固定提示 + SHA256；MAIN 世界无扩展权限 |
-| 打包遗漏许可证 | 合规风险 | 打包脚本强制包含 Chromium 许可证文件 |
+| 打包遗漏许可证 | 合规风险 | 包内 `LICENSES/` 强制含 BSD 全文、MIT 与 NOTICE；发布前核对 |
 
 ## 十七、附录
 
@@ -570,7 +580,7 @@ public sealed class SiteService {
 
 // 内核启动与进程登记（档案键 = siteId/identityId）
 public sealed class BrowserLauncher {
-    LaunchResult Launch(string siteId, string identityId, string url);
+    LaunchResult Launch(string siteId, string identityId, string url, string identityName = null);
     static string ProfileKey(string siteId, string identityId);
     static string ProfileDir(AppPaths paths, string siteId, string identityId);
     static string BuildArguments(AppPaths paths, string siteId, string identityId, string url);
@@ -580,6 +590,7 @@ public sealed class ProcessRegistry {
     bool AnyRunning { get; }
     bool IsRunning(string profileKey);
     bool IsAnyRunning(Func<string, bool> match);
+    List<KeyValuePair<string, Process>> Snapshot();
     void Track(string profileKey, Process process);
     int CloseAll(TimeSpan grace);
 }
@@ -615,7 +626,7 @@ public static string ManifestService.ToManifestRunAt(string runAt);
 M5 实现签名：
 
 ```csharp
-public LaunchResult BrowserLauncher.Launch(string siteId, string identityId, string url);
+public LaunchResult BrowserLauncher.Launch(string siteId, string identityId, string url, string identityName = null);
 public static string BrowserLauncher.BuildArguments(AppPaths paths, string siteId, string identityId, string url); // url 为空时不追加
 public static string BrowserLauncher.ProfileKey(string siteId, string identityId);
 ```

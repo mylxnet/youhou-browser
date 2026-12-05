@@ -39,6 +39,14 @@ namespace YouhouApp.Services
             }
         }
 
+        public List<KeyValuePair<string, Process>> Snapshot()
+        {
+            lock (_lock)
+            {
+                return _running.Where(pair => IsAlive(pair.Value)).ToList();
+            }
+        }
+
         public void Track(string profileKey, Process process)
         {
             process.EnableRaisingEvents = true;

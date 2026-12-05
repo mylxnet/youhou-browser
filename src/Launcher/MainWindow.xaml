@@ -117,9 +117,9 @@
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,0,16,0"
                                 VerticalAlignment="Bottom">
-                        <RadioButton x:Name="TabScripts" Content="脚本" IsChecked="True"
+                        <RadioButton x:Name="TabSites" Content="站点" IsChecked="True"
                                      Style="{StaticResource TabRadio}" Margin="0,0,18,0" />
-                        <RadioButton x:Name="TabSites" Content="站点"
+                        <RadioButton x:Name="TabScripts" Content="脚本"
                                      Style="{StaticResource TabRadio}" />
                     </StackPanel>
 

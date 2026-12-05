@@ -5,8 +5,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.6.0-0F766E)](CHANGELOG.md)
-[![Stage](https://img.shields.io/badge/Stage-M5.1%20%E7%AB%99%E7%82%B9%E9%9A%94%E7%A6%BB-B45309)](doc/PROJECT_STATE.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.3-0F766E)](CHANGELOG.md)
+[![Stage](https://img.shields.io/badge/Stage-M7%20%E4%BE%BF%E6%90%BA%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -21,7 +21,7 @@
 - 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
 - 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M5.1 版本**：便携 Chromium 内核已接入并通过真实注入验收；档案粒度改为「站点 × 身份」，同一网址的两个入口实测各自登录、互不串档；程序目录不可写时直接报错退出，不再向 `%LOCALAPPDATA%` 等外部位置写数据。
+> 当前为 **M7 版本（v0.6.3）**：已产出解压即用的 U 盘便携包并通过包内实跑；启动默认进入「站点」页；浏览器窗口标题（任务栏悬停名称）追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；程序目录不可写时直接报错退出，不向 `%LOCALAPPDATA%` 等外部位置写数据。
 
 ### 🎯 核心特性
 
@@ -37,6 +37,8 @@
 | 扩展生成 | 启动时把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
 | 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
 | 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
+| 窗口标识 | 浏览器窗口标题（任务栏悬停名称）追加身份名，页面换标题后自动补回 | 已完成 |
+| 便携包 | exe + DLL + `chromium/` + 许可证打成目录与 zip，解压即用 | 已完成 |
 
 ### 📸 界面
 
@@ -62,7 +64,23 @@
 
 **用户（部署即用）**
 
-当前版本尚未打包，暂不提供下载；成品发布后解压即用，目标机需 Windows 10/11。
+解压 `YouhouApp-v0.6.3-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+
+包内目录：
+
+```text
+YouhouApp-v0.6.3-win64/
+├─ Launcher.exe              启动器
+├─ Launcher.exe.config
+├─ Newtonsoft.Json.dll
+├─ chromium/                 开源 Chromium 161.0.8203.0
+├─ LICENSES/                 Chromium BSD、Newtonsoft MIT、NOTICE
+└─ README.txt                启动与便携注意事项
+```
+
+- 站点、身份、脚本、登录档案全部写在包内；换机请整包拷贝，登录态和已存密码受 Windows 用户绑定保护，跨机器/跨用户不通用；
+- 程序目录必须可写；只读位置（如部分光盘）会直接报错退出；
+- 包内 `LICENSES/NOTICE.txt` 记录了内核版本、源码地址与第三方许可说明。
 
 **开发者（从源码构建）**
 
@@ -112,7 +130,7 @@ youhou/
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
 ├─ prototype/              界面原型（HTML）
-├─ test/ConsoleTests/      net48 控制台测试（160 项断言）
+├─ test/ConsoleTests/      net48 控制台测试（164 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
 ├─ chromium/               便携内核（体积大，不入库；放在 exe 同级）
@@ -157,7 +175,7 @@ youhou/
 
 ### 📄 许可证
 
-本项目暂未开源，仅限内部使用；后续随发布确定许可方式。随包分发的 Chromium 为 BSD 许可，发布时需附对应许可证文件。
+本项目暂未开源，仅限内部使用；后续随发布确定许可方式。随包分发的 Chromium 为 BSD 许可，包内已附对应修订版许可证全文；第三方组件许可见 `LICENSES/`。
 
 ---
 
@@ -165,7 +183,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M5.1** — the portable Chromium kernel (161.0.8203.0) is integrated and real injection via MV3 `world: "MAIN"` has been verified; each site entry now gets its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M7 (v0.6.3)** — a portable package (exe + DLL + kernel + licenses) is built and verified from the extracted zip; the app opens on the Sites tab by default and browser window titles carry the bound identity name; each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
 
 ### Tech Stack
 

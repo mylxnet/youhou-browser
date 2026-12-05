@@ -17,15 +17,18 @@ namespace YouhouApp.Services
         private readonly AppPaths _paths;
         private readonly LogService _log;
         private readonly ProcessRegistry _registry;
+        private readonly WindowTitleService _titles;
 
-        public BrowserLauncher(AppPaths paths, LogService log, ProcessRegistry registry)
+        public BrowserLauncher(AppPaths paths, LogService log, ProcessRegistry registry,
+            WindowTitleService titles = null)
         {
             _paths = paths;
             _log = log;
             _registry = registry;
+            _titles = titles;
         }
 
-        public LaunchResult Launch(string siteId, string identityId, string url)
+        public LaunchResult Launch(string siteId, string identityId, string url, string identityName = null)
         {
             if (!File.Exists(_paths.ChromiumExe))
             {
@@ -52,6 +55,8 @@ namespace YouhouApp.Services
                     return new LaunchResult { Ok = false, Error = "浏览器进程启动失败" };
                 }
                 WaitForWindow(process);
+                // 新档案首个窗口出现后，实例间导航通道未必就绪；首次从 U 盘/新目录启动更慢
+                System.Threading.Thread.Sleep(1500);
                 var navigation = StartKernel(BuildArguments(_paths, siteId, identityId, url));
                 if (navigation == null)
                 {
@@ -70,6 +75,11 @@ namespace YouhouApp.Services
             if (fresh)
             {
                 _registry.Track(profileKey, process);
+            }
+
+            if (_titles != null)
+            {
+                _titles.Register(profileKey, identityName);
             }
 
             _log.Info("启动内核：档案 " + profileKey + (fresh ? "，新进程" : "，复用已有进程并在新标签打开") +

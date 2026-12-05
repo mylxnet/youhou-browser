@@ -4,6 +4,9 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v0.6.3 | 2026-12-06 | 浏览器窗口标题（任务栏悬停名称）追加身份名，页面换标题后自动补回；便携包同步重打 |
+| v0.6.2 | 2026-12-06 | 左栏标签改为「站点」在前、「脚本」在后，启动默认进入站点页；便携包同步重打 |
+| v0.6.1 | 2026-12-06 | M7：生成 U 盘便携包（exe + DLL + chromium + 许可证），解压实跑通过；修复新档案首启导航可能丢失 |
 | v0.6.0 | 2026-12-06 | M5.1：档案改为「站点 × 身份」，同网址双入口真实内核实测互不串档；取消外部路径回退，纯便携 |
 | v0.5.0 | 2026-12-06 | M5：接入便携 Chromium 内核，`--load-extension` + `world: MAIN` 真实注入验收通过 |
 | v0.4.0 | 2026-12-05 | M4：启用脚本同步到 ext、按 run-at + order 生成 MV3 manifest |
@@ -15,6 +18,57 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v0.6.3（2026-12-06）
+
+**新增**
+
+- 浏览器窗口标题（任务栏图标悬停名称）追加身份名，格式为 `页面标题 - Chromium - 身份名`；
+- 页面自身切换标题后，启动器在 600ms 内自动补回身份名，不修改网页 `document.title`；
+- 同一身份被多个站点入口使用时，各入口窗口仍分别标识；身份重命名后再次打开站点即更新。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe FileVersion 0.6.3.0；
+- ConsoleTests：17 组 / 164 项断言全部通过（新增标题拼接、去重与重命名替换断言）；
+- 真实内核实测：本地页初始标题 `UH-TITLE-ONE - Chromium - 管理员`；页面 4 秒后改为 `UH-TITLE-TWO`，标题自动补回为 `UH-TITLE-TWO - Chromium - 管理员`；
+- 关闭启动器退出码 0，内核进程 0 个；
+- 便携包 `dist/YouhouApp-v0.6.3-win64/` 与 zip：494,292,057 字节；SHA256 `B6847826B9FCF89A5AF3D3A35A3F7D676D39A3C8E19B920A3891A17671E40938`。
+
+### v0.6.2（2026-12-06）
+
+**变更**
+
+- 左栏标签顺序调整为「站点」在前、「脚本」在后；启动器默认进入站点页，底部默认显示「添加站点/编辑/删除/打开」；
+- 版本号升至 0.6.2，便携包重打为 `dist/YouhouApp-v0.6.2-win64/` 与同名 `.zip`。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe FileVersion 0.6.2.0；
+- ConsoleTests：17 组 / 160 项断言全部通过；
+- UI Automation：启动后 `TabSites selected=True`、`TabScripts selected=False`；首屏截图显示站点页与站点操作按钮；
+- 包解压实跑：日志「启动器启动 v0.6.2」，内核路径来自包内，正常退出码 0，无残留进程；
+- 压缩包 494,290,756 字节；SHA256 `3DBBA3FF287837B13F906A625037F814CC79AD9F97FC51949A5B413ABBB3CC2B`。
+
+### v0.6.1（2026-12-06）
+
+**新增**
+
+- 便携包：`dist/YouhouApp-v0.6.1-win64/` 与同名 `.zip`（约 472 MB），包含 `Launcher.exe`、`Launcher.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`README.txt`；
+- 许可证：`LICENSES/LICENSE.chromium.txt`（对应 snapshot revision 的 BSD 全文）、`LICENSES/LICENSE.newtonsoft-json.txt`（MIT）、`LICENSES/NOTICE.txt`（版本、源码地址、第三方许可说明）；
+- 包内 `README.txt`：启动、数据目录、便携注意、登录态与密码跨机限制、排错入口。
+
+**修复**
+
+- 新档案首次启动时，第二个进程的导航命令可能在首个窗口刚出现、实例通道未就绪时丢失，表现为空白「无标题」页；`WaitForWindow` 后增加 1.5 秒等待再导航，从 U 盘/新目录首次启动更稳。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，exe FileVersion 0.6.1.0；
+- ConsoleTests：17 组 / 160 项断言全部通过；
+- 包目录实跑：内核来自 `包内\chromium\chromium.exe`，档案写入 `包内\profiles\site_pack01\default`，页面标题 `PACK-OK`，退出码 0、内核 0 个；
+- 压缩包实跑：把 `.zip` 解压到临时目录后重复上述流程通过，确认“解压即用”；
+- 压缩包 SHA256：`5ED421E34223802C0B9DA9FD204C89E6FF58D83D70F3C758BB5E4AAF65BBF013`。
 
 ### v0.6.0（2026-12-06）
 
