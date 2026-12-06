@@ -43,10 +43,9 @@
          └────────────┴────────────┴────────────┴───────────────┘
                          文件系统（程序目录，全离线）
 
-Chromium 进程 × N（每个站点×身份档案一个）
+Chrome 进程 × N（每个站点×身份档案一个）
   --user-data-dir="profiles/<站点id>/<身份id>"
-  --load-extension="ext"
-  --disable-extensions-except="ext"
+  --remote-debugging-port=0（启动器经 127.0.0.1 加载 ext\ 后导航）
 ```
 
 设计原则：
@@ -64,7 +63,7 @@ Chromium 进程 × N（每个站点×身份档案一个）
 | 运行时 | .NET Framework 4.8 | 系统自带，免安装 |
 | 语言 | C# 7.3 | net48 默认支持上限附近，避免新语法 |
 | UI | WPF | 原生窗口、DPI 支持、无第三方 UI 库 |
-| 内核 | Chrome for Testing 便携构建 | 161.0.8204.0（Win x64，含 H.264/AAC），锁版本 + SHA256 |
+| 内核 | Chrome 便携副本 | 158.0.8127.108（Win x64，含 H.264/AAC 与 Widevine 4.10.3112.0），锁版本 + SHA256 |
 | 扩展 | Manifest V3 | 最小权限，无远程代码 |
 | 构建 | .NET SDK 8 + ReferenceAssemblies 包；PowerShell 7 打包 | 国内 NuGet 镜像 |
 | 安装形态 | 免安装目录（zip） | 不用 MSI，不做自注册 |
@@ -276,15 +275,16 @@ youhou/
 ```
 chromium.exe
   --user-data-dir="<root>\profiles\<siteId>\<identityId>"
-  --load-extension="<root>\ext"
-  --disable-extensions-except="<root>\ext"
+  --remote-debugging-port=0
   --no-first-run
   --no-default-browser-check
   --disable-sync
   --lang=zh-CN
   [--ignore-certificate-errors-spki-list=<hash1>,<hash2>]   // 可选
-  <startUrl>
+  <startUrl>                                                // 仅复用已运行进程时
 ```
+
+新起进程时先不带网址空启动，读取档案目录下 `DevToolsActivePort`，通过 `Extensions.loadUnpacked` 加载 `ext\`，确认扩展后台 target 出现后再 `Page.navigate` 到站点；扩展由 `ManifestService` 生成，含空后台 `bg.js` 作为安装完成信号。
 
 - `ProcessStartInfo`: `UseShellExecute=false`，`WorkingDirectory=<root>`，参数逐个加引号；
 - 启动后记录 `profileKey (siteId/identityId) → rootPid`；`WaitForExit` 异步监听，退出码写日志；
@@ -454,7 +454,7 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 - 包内启动器为 `YouhouBrowser.exe`（项目文件仍为 `Launcher.csproj`），版本写入 exe 属性、界面、README 与包名；
 - 包名 ASCII，目录与 zip 同名；
 - 内核升级：替换 `chromium/`，保留 `profiles/` 与 `data/`；
-- 随包附 Newtonsoft MIT、`NOTICE.txt` 与内核自带 `ABOUT`；Chrome for Testing 为 Google 构建（含专有组件），NOTICE 如实说明来源、版本与再分发提示；
+- 随包附 Newtonsoft MIT、`NOTICE.txt` 与内核自带 `ABOUT`；Chrome 为 Google 构建（含专有组件），NOTICE 如实说明来源、版本与再分发提示；Widevine 许可随 `WidevineCdm` 目录分发；
 
 ## 十四、测试方案
 
@@ -551,13 +551,15 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 
 视频内核替换（v1.0.2）：实战站点视频报「Error loading media: File could not be played」，定位为原开源 Chromium 快照未带 H.264/AAC。选用 Chrome for Testing 161.0.8204.0（Windows x64 `chrome-win64.zip`），重命名主程序为 `chromium.exe`，保持目录与启动参数不变，档案可直接沿用。新增 `KernelSecurityService`：启动检查与打开站点前探测 `ALL APPLICATION PACKAGES (S-1-15-2-1)` 对内核目录的 `(OI)(CI)(RX)` 访问，缺失时调用 `icacls` 授予并回读验证；权限已存在时也写一条日志，便于目标机排查。验证：构建 0 警告 0 错误，ConsoleTests 19 组 / 225 项断言通过；headless 探针 H.264/AAC/VP9 均为 `probably`、MSE 支持 `avc1+mp4a`；真实 MP4 播放 `VIDEO_OK`，`--load-extension` 注入有效；实战目录已替换 exe 与新内核，`config.json` 未改动，启动日志含权限就绪行，退出码 0。已知边界：未附带 Widevine，DRM 视频可能仍无法播放；CfT 为 Google 构建，再分发需评估条款。
 
+DRM 与注入迁移（v1.0.3）：用户要求随包支持 Widevine。CfT 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，重命名 `chromium.exe`），自带 WidevineCdm 4.10.3112.0（host 10/11，cenc/cbcs）并保留 H.264/AAC。品牌版 Chrome 137+ 已移除 `--load-extension`，扩展改为 `--remote-debugging-port=0` 空启动 → 读 `DevToolsActivePort`（仅 127.0.0.1）→ `Extensions.loadUnpacked`；实测该命令在安装完成前就返回，立即导航会让安装半途而废，故生成的扩展新增空后台 `bg.js`，启动器轮询 target 列表确认 `chrome-extension://<id>/` 出现后再导航（5 秒超时记警告）。验证：构建 0 警告 0 错误，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流播放 `ks=com.widevine.alpha`、1.2 s、768 px；全新档案与 Chrome 161 档案副本均完成“注入 + 导航”，副本档无版本拦截、`Last Version` 写回 158；沙箱 ACL 沿用 v1.0.2 方案。已知边界：DRM 仍需站点 license 服务器可达；Chrome 为 Google 专有构建，再分发需评估条款；会话期间本机存在随机回环调试端口。
+
 内置便携打包（v0.7.0）：顶栏原「设置」占位改为「打包」。新增 `PortablePackageService` 与 `PackageWindow`：服务按白名单构建打包计划，校验启动器文件、内核、脚本存在性/大小/SHA256，收集配置引用的脚本与 `chromium/`、`LICENSES/` 等；默认排除 `profiles/`、`logs/`、`data/backup/`、`ext/`、缓存与未引用脚本。配置以 `JObject` 快照写入，逐条移除脚本 `sourceFile`；包内附加 `README-PACKAGE.txt`。写入使用 ZIP64、UTF-8 文件名与 1 MB 流式复制，先写 `.partial` 再原子改名，检查剩余空间并支持取消，完成后计算 SHA256。版本升至 0.7.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 增至 19 组 / 221 项断言；WPF UI Automation 从顶栏打开对话框、核对摘要、设置路径并完成生成 zip，包内配置不含本机路径，退出码 0。完整内核临时包（494,634,057 字节、273 条目、SHA256 `4E57313D...B88BE4`）无 profiles/logs/backup/ext 条目，解压副本启动日志为 v0.7.0、身份 3 / 站点 2 / 脚本 4、扩展复制 4 个脚本，退出码 0。已提交并推送 `a75073d`，部署到 `D:\mysoft\YouhouApp`（0.7.0.0，config/data/profiles 保留），本机启动与打包预检通过。文档同期重新定位为「多身份为主、脚本为副」。正式 dist v0.7.0 已产出：`dist/YouhouApp-v0.7.0-win64/` 与同名 zip，267 个文件、494,309,545 字节、SHA256 `E1098BC6...931F20`，zip 完整性通过，解压副本启动日志 v0.7.0、退出码 0；目标机真实业务站点重新登录尚待验收。
 
 ## 十六、风险与对策
 
 | 风险 | 影响 | 对策 |
 |---|---|---|
-| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 已用 CfT 161.0.8204.0 验证通过；升级内核前先回归注入 |
+| 品牌版 Chrome 不再支持 `--load-extension` | 扩展不加载 | v1.0.3 已改用 CDP `Extensions.loadUnpacked`，并等待后台 target 出现后再导航；升级内核前先回归注入 |
 | 杀软拦截便携内核 | 打不开 | 说明文档提示加白；后续考虑签名 |
 | SmartScreen 拦截启动器 | 首次运行受限 | 交付说明；后续购证书签名 |
 | 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |
@@ -575,7 +577,7 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 | UI/运行时 | .NET Framework 4.8 | 系统组件 | 免安装 |
 | 构建 | Microsoft.NETFramework.ReferenceAssemblies | MIT | 仅构建期 |
 | JSON | Newtonsoft.Json 13.0.3 | MIT | 配置读写，随包附 DLL |
-| 内核 | Chrome for Testing 构建 | Google 条款 | 含专有组件，NOTICE 如实说明 |
+| 内核 | Chrome 便携副本 | Google 条款 | 含专有组件，NOTICE 如实说明；Widevine 另有许可文件 |
 | 其他 | 无 | — | 不引入第三方 UI 库 |
 
 ### B. 关键接口（M2 实现签名）

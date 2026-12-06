@@ -22,7 +22,7 @@
 
 | 层 | 选型 | 说明 |
 |---|---|---|
-| 浏览器内核 | Chrome for Testing 161 便携构建（Google 构建，含专有组件） | 支持 `--load-extension`，含 H.264/AAC 可播放在线视频；再分发需评估 Google 条款 |
+| 浏览器内核 | Chrome 158.0.8127.108 便携副本（Google 构建，含专有组件） | 含 H.264/AAC 与 Widevine，普通与 DRM 视频均可播放；扩展经调试协议加载；再分发需评估 Google 条款 |
 | 脚本承载 | 自研 MV3 扩展 + GM 适配层 | 原脚本放入 content script，接口由扩展实现 |
 | 启动器 | .NET Framework 4.8 WPF | Win10 1903+ / Win11 自带运行时，exe 仅几百 KB |
 | 配置 | JSON（程序目录） | 站点地址、匹配规则、证书策略 |
@@ -266,17 +266,17 @@ Chromium（每个站点×身份档案一个进程）
 ```
 chromium.exe
   --user-data-dir="<程序目录>\profiles\<站点id>\<身份id>"
-  --load-extension="<程序目录>\ext"
-  --disable-extensions-except="<程序目录>\ext"
+  --remote-debugging-port=0
   --no-first-run
   --no-default-browser-check
   --disable-sync
   --lang=zh-CN
+  "<网址>"                     ; 仅复用已运行进程时直接带上
 ```
 
-每次按身份启动一个进程；`--disable-extensions-except` 用于避免加载到其他扩展。
+每次按身份启动一个进程。品牌版 Chrome 137+ 已移除 `--load-extension`，因此扩展不再走命令行：启动器先空启动内核，读取档案目录下的 `DevToolsActivePort`（随机端口，仅绑定 127.0.0.1），通过 `Extensions.loadUnpacked` 加载 `ext\`，确认扩展后台 service worker 出现在 target 列表后再用 `Page.navigate` 打开站点。生成的扩展带一个空后台 `bg.js`，作为“安装完成”信号；若加载后立即导航，安装会半途而废，注入随之失效。
 
-Chrome for Testing 161 仍保留 `--load-extension`；品牌版 Chrome 137+ 已收紧，故不选。原开源 Chromium 快照方案因不含 H.264/AAC 导致站点视频无法播放，已在 v1.0.2 换为 CfT。便携内核启动前需保证 `ALL APPLICATION PACKAGES` 对内核目录有读取权限，启动器在启动检查与打开站点前自动补齐。
+内核为便携 Chrome 158.0.8127.108（含 H.264/AAC 与 WidevineCdm 4.10.3112.0）；v1.0.2 的 Chrome for Testing 161 不含 Widevine，DRM 流无法取得 license，已在 v1.0.3 换下。便携内核启动前需保证 `ALL APPLICATION PACKAGES` 对内核目录有读取权限，启动器在启动检查与打开站点前自动补齐。
 
 ## 十一、构建与打包
 
@@ -284,7 +284,7 @@ Chrome for Testing 161 仍保留 `--load-extension`；品牌版 Chrome 137+ 已�
 2. 扩展：`ext/` 目录直接加载，无需打 crx；
 3. 启动器：`dotnet build -c Release`（net48）；
 4. 产物：目录 `dist/YouhouApp-vX.Y.Z-win64/` 与同名 `.zip`，含 `YouhouBrowser.exe`、`YouhouBrowser.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`README.txt`；
-5. 许可：随包附 Newtonsoft MIT、`NOTICE.txt` 与内核自带 `ABOUT`；Chrome for Testing 为 Google 构建（含专有组件），NOTICE 如实描述来源、版本与再分发提示，不套用 BSD 全文作为其许可；
+5. 许可：随包附 Newtonsoft MIT、`NOTICE.txt` 与内核自带 `ABOUT`；Chrome 为 Google 构建（含专有组件），NOTICE 如实描述来源、版本与再分发提示，不套用 BSD 全文作为其许可；Widevine 许可随内核目录 `WidevineCdmLICENSE` 分发；
 6. 压缩：Windows 自带 `tar.exe -a -c -f` 生成 zip，记录大小与 SHA256；
 7. 二进制与内核不入 git，打包脚本与素材保留在 `scripts/`；
 8. 升级：替换 `chromium/` 与 `ext/`，`profiles/` 与 `data/` 保留；
@@ -331,8 +331,8 @@ Chrome for Testing 161 仍保留 `--load-extension`；品牌版 Chrome 137+ 已�
 |---|---|
 | 脚本原文未到手，可能用同步 XHR、`unsafeWindow`、外部 `@require` | 拿到脚本后逐项核对，必要时补适配 |
 | 站点地址与证书未知 | 配置化，先按 http + 自签兼容设计 |
-| 站点播放音视频需要专有编解码 | v1.0.2 已换 Chrome for Testing 161，H.264/AAC 实测可播放；DRM（Widevine）未附带，遇到加密课程需再评估 |
-| CfT 再分发与更新节奏 | CfT 为 Google 构建、Canary 更新频繁；锁版本并记录来源，NOTICE 如实说明，升级前回归注入与视频 |
+| 站点播放音视频需要专有编解码 | v1.0.2 已换含 H.264/AAC 的 CfT；v1.0.3 换便携 Chrome 158，Widevine 演示流实测可解密播放；DRM 仍需站点 license 服务器可达 |
+| Chrome 再分发与更新节奏 | Chrome 为 Google 构建、稳定版约每 4 周更新；锁版本并记录来源，NOTICE 如实说明，升级前回归调试注入与 DRM |
 | 未签名 exe 触发 SmartScreen | 交付说明中写明；后续可购证书签名 |
 | 内核安全更新需自行跟进 | 锁定版本 + 哈希，保留升级脚本 |
 | 第三方 Chromium 构建断更 | 固定版本留档，必要时切换其他开源构建 |
@@ -397,4 +397,5 @@ Chrome for Testing 161 仍保留 `--load-extension`；品牌版 Chrome 137+ 已�
 | v0.7.0 | 2026-12-06 | 顶栏「设置」改为「打包」：白名单生成个人便携 zip，含配置/脚本/内核，默认排除登录档案、日志、备份与缓存；配置快照移除本机路径；文档重新定位为多身份为主、脚本为副 |
 | v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`（项目文件与命名空间不变）；单实例互斥体与清单标识同步；打包白名单、包内说明与文档改为新文件名；正式 dist `YouhouApp-v1.0.0-win64` 与同名 zip 已产出并完成解压冒烟 |
 | v1.0.1 | 2026-12-06 | 脚本注入兼容：同步前统一套油猴式函数包装，顶层 `return` 不再报错；实战脚本包装后编译通过 |
+| v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158.0.8127.108（H.264/AAC + Widevine）；扩展改用 CDP `Extensions.loadUnpacked` 并等后台就绪再导航；实战目录已替换并冒烟 |
 | v1.0.2 | 2026-12-06 | 内核换 Chrome for Testing 161.0.8204.0（H.264/AAC 可播放）；启动时自动补 AppContainer 读取权限；实战目录已替换并冒烟 |

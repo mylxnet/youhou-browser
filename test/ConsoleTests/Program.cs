@@ -258,12 +258,21 @@ namespace YouhouConsoleTests
             string args = BrowserLauncher.BuildArguments(paths, siteId, "default", SameUrl);
 
             Check(args.Contains("--user-data-dir=\"" + profileDir + "\""), "应包含站点×身份档案目录");
-            Check(args.Contains("--load-extension=\"" + paths.ExtDir + "\""), "应加载扩展目录");
-            Check(args.Contains("--disable-extensions-except=\"" + paths.ExtDir + "\""), "应限定扩展目录");
+            Check(args.Contains("--remote-debugging-port=0"), "应开启调试端口以加载注入扩展");
+            Check(!args.Contains("--load-extension"), "新版内核已不支持 --load-extension");
+            Check(!args.Contains(paths.ExtDir), "扩展目录不应再通过命令行传入");
             Check(!args.Contains("--new-window"), "复用档案时不强制另开窗口");
             Check(args.Contains("\"" + SameUrl + "\""), "网址应为最后一个参数");
             Check(args.Contains("--no-first-run"), "应包含静默启动参数");
             Check(args.EndsWith("\"" + SameUrl + "\""), "网址应位于参数末尾");
+
+            int port;
+            string browserPath;
+            Check(DevToolsClient.TryParseActivePortText("9457\n/devtools/browser/abc\n", out port, out browserPath) &&
+                  port == 9457 && browserPath == "/devtools/browser/abc", "应解析内核调试端口文件");
+            Check(!DevToolsClient.TryParseActivePortText("", out port, out browserPath), "空端口文件应判为无效");
+            Check(!DevToolsClient.TryParseActivePortText("abc\n/devtools/browser/x", out port, out browserPath),
+                "非数字端口应判为无效");
 
             string otherIdentity = BrowserLauncher.BuildArguments(paths, siteId, "id_b", SameUrl);
             string otherSite = BrowserLauncher.BuildArguments(paths, "site_ffffff", "default", SameUrl);

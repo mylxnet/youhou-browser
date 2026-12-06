@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158（自带 Widevine），DRM 加密视频可播放；扩展改由调试协议 `Extensions.loadUnpacked` 注入，等待后台就绪后再导航 |
 | v1.0.2 | 2026-12-06 | 换用 Chrome for Testing 161.0.8204.0 内核，支持 H.264/AAC 视频播放；启动时自动为内核补 AppContainer 读取权限 |
 | v1.0.1 | 2026-12-06 | 修复脚本注入兼容性：同步到 `ext/scripts` 前统一套油猴式函数包装，顶层 `return` 脚本不再报语法错误 |
 | v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`，版本升至 1.0.0；打包白名单、单实例标识、测试与文档同步，实战目录已替换 |
@@ -25,6 +26,35 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v1.0.3（2026-12-06）
+
+**背景**
+
+- 用户要求「附带上 DRM（Widevine CDM）」：v1.0.2 的 Chrome for Testing 161 不含 Widevine 组件，`requestMediaKeySystemAccess` 虽可通过，但不会发起 license 请求（Shaka 报 6001），DRM 加密课程无法播放；
+- 仍要求随包内核直接播放，不依赖目标机安装的 Edge/Chrome。
+
+**变更**
+
+- 内核换成官方 Chrome 158.0.8127.108 便携副本（Windows x64，528 MB），主程序仍为 `chromium.exe`；随包 `WidevineCdm 4.10.3112.0`（host 10/11，cenc/cbcs），同时保留 H.264/AAC；
+- 品牌版 Chrome 137+ 已移除 `--load-extension`，注入扩展改为启动后通过 DevTools 协议 `Extensions.loadUnpacked` 加载：内核以 `--remote-debugging-port=0` 空启动，启动器读取档案目录下 `DevToolsActivePort`（仅监听 127.0.0.1），加载扩展后再用 `Page.navigate` 打开站点；复用已运行进程时仍直接带网址拉起；
+- 修复 `loadUnpacked` 早于安装完成的问题：该命令在安装中途即返回，若立刻导航会使安装半途而废、注入失效。生成的扩展新增空后台 `bg.js`，启动器轮询调试端口的 target 列表，确认 `chrome-extension://<id>/` 的 service worker 出现后再导航（最多等 5 秒，超时记警告并照常打开站点）；
+- 版本升至 1.0.3，`app.manifest` 标识同步为 1.0.3.0；未装内核提示与打包逻辑不变。
+
+**验证**
+
+- 构建 0 警告 0 错误，`FileVersion 1.0.3.0`；ConsoleTests 19 组 / 229 项断言通过（新增端口文件解析断言，启动参数断言改为校验 `--remote-debugging-port=0` 且不再含 `--load-extension`）；
+- 内核能力：便携副本（改名 `chromium.exe`）headful/headless 均能加载注入扩展；Widevine 演示流 `angel-one-widevine` 播放成功（`ks=com.widevine.alpha`，duration 1.2 s，768 px，ok=true）；
+- 端到端：用真实启动器代码路径在“全新档案”和“Chrome 161 档案副本”上分别打开测试站点，页面地址正确、脚本注入 `data-ext=ok`、`window.__yhExt=ok`；副本档案无版本拦截，`Last Version` 自动改写为 158；
+- 沙箱 ACL：沿用 v1.0.2 的 `KernelSecurityService`，实测未授权时出现「Sandbox cannot access executable」，授权后消失；
+- 部署：`D:\mysoft\YouhouApp` 已替换为 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。
+
+**已知边界**
+
+- Chrome 为 Google 专有二进制，随包再分发需自行评估 Google 条款；Widevine 许可见包内 `chromium\158.0.8127.108\WidevineCdm\LICENSE`；
+- DRM 播放仍依赖站点提供的 license 服务器与网络，随包只解决 CDM 缺失问题；
+- 会话期间本机回环调试端口处于开启状态（随机端口，仅绑定 127.0.0.1），供启动器加载扩展使用；
+- 档案由 161 降到 158：实测副本可沿用、Cookie 保留，`Last Version` 会写回 158；如后续改用更高版本内核，需重新回归注入与 DRM。
 
 ### v1.0.2（2026-12-06）
 

@@ -1,10 +1,33 @@
 # 项目状态与交接
 
-> 版本：v1.0.2（视频内核替换 + 内核沙箱权限自愈；最新发布包 v1.0.0） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v1.0.3（DRM/Widevine + CDP 扩展注入；最新发布包 v1.0.0） · 作者：by Mr lin · 更新：2026-12-06
 
 ## 当前阶段
 
-源码与测试已到 v1.0.2：实战站点视频报「Error loading media: File could not be played」，根因为内置开源 Chromium 快照不含 H.264/AAC；按用户要求（不依赖目标机 Edge/Chrome，必须由随包内核播放），内核换为 Chrome for Testing 161.0.8204.0（含 H.264/AAC，仍支持 `--load-extension`），并新增 `KernelSecurityService` 在启动与开站前补齐 AppContainer 读取权限（原快照换 CfT 后若不补 ACL，会出现「Sandbox cannot access executable」与网络服务崩溃重启）。Release 构建 0 警告 0 错误，`FileVersion 1.0.2.0`，`ProductVersion 1.0.2+ed8cd6c8...`，ConsoleTests 19 组 / 225 项断言通过；headless 探针 H.264/AAC/VP9 均 `probably`、MSE 支持 `avc1+mp4a`，真实 MP4 播放 `VIDEO_OK`。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.2 exe 与 CfT 内核（687 MB），`config.json` 未改动（SHA256 `04F77107...D7AA`），启动冒烟含权限就绪日志、退出码 0。** 正式 dist/tag/Release 仍停留在 v1.0.0（Release ID `471135377`）。真实站点登录、视频播放（含是否 DRM）与脚本注入待人工验收。
+源码与测试已到 v1.0.3：按用户要求随包支持 Widevine（DRM）。CfT 161 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，含 H.264/AAC 与 WidevineCdm 4.10.3112.0）。品牌版 Chrome 137+ 已移除 `--load-extension`，注入扩展改为启动器通过调试协议 `Extensions.loadUnpacked` 加载；实测该命令在安装完成前返回，立即导航会使安装半途而废，因此生成的扩展新增空后台 `bg.js`，启动器确认后台 target 出现后再导航。Release 构建 0 警告 0 错误，`FileVersion 1.0.3.0`，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流 `ks=com.widevine.alpha`、1.2 s、768 px 播放成功；全新档案与 Chrome 161 档案副本均完成注入 + 导航。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。** 正式 dist/tag/Release 仍停留在 v1.0.0（Release ID `471135377`）。真实站点视频（含是否 DRM）与登录态沿用待人工验收。
+
+## v1.0.3 DRM（Widevine）与注入迁移（2026-12-06）
+
+**目标**：让随包内核可播放 Widevine 加密视频，同时保持多身份档案与油猴脚本注入；不依赖目标机浏览器。
+
+**变更**
+
+1. 内核：官方 Chrome 158.0.8127.108 便携副本，目录结构同前，主程序仍为 `chromium.exe`；含 H.264/AAC 与 `WidevineCdm 4.10.3112.0`（host 10/11，cenc/cbcs）；
+2. 扩展加载：品牌版 Chrome 移除 `--load-extension`，改为 `--remote-debugging-port=0` 空启动 → 读取档案目录 `DevToolsActivePort`（仅 127.0.0.1）→ `Extensions.loadUnpacked` → `Page.navigate`；复用已运行进程时仍直接带网址拉起；
+3. 安装完成信号：`ManifestService` 生成的扩展带空后台 `bg.js`；`DevToolsClient` 轮询 target 列表等待 `chrome-extension://<id>/` 出现（≤5 s）后再导航，超时记警告并照常开站；
+4. 新增 `DevToolsClient`（加载扩展、解析端口文件、导航）；`BrowserLauncher` 去掉两段式等待与新档案特判，统一为“空启动 + 注入 + 导航”；
+5. 版本升至 1.0.3，`app.manifest` 标识 1.0.3.0；ConsoleTests 启动参数断言改为 `--remote-debugging-port=0`、新增端口文件解析断言。
+
+**完成清单**
+
+- [x] 便携 Chrome 158 副本改名 `chromium.exe`，headless/headful 均验证 Widevine 播放
+- [x] CDP 注入扩展在全新档案与 161 档案副本上生效（`data-ext=ok`、`window.__yhExt=ok`）
+- [x] 定位并修复 `loadUnpacked` 早返回导致的半安装/注入失效（后台 target 信号）
+- [x] 构建 0 警告 0 错误，ConsoleTests 19 组 / 229 项断言通过
+- [x] 实战目录替换 exe、内核、`LICENSES/NOTICE.txt` 与 `README.txt`，配置/档案未改动
+- [x] 实战启动冒烟：版本、内核就绪、沙箱权限、扩展生成、退出码 0
+- [ ] 真实站点视频（含 DRM）与登录态沿用人工验收
+- [ ] 提交/推送、dist/tag/Release（待授权）
 
 ## v1.0.2 视频内核替换（2026-12-06）
 
@@ -320,13 +343,13 @@
 
 **下一步**
 
-1. 真实站点验收：在 `D:\mysoft\YouhouApp` 用 1.0.2 + CfT 内核打开培训站点，验证视频播放（含是否 DRM）与脚本注入；
+1. 真实站点验收：在 `D:\mysoft\YouhouApp` 用 1.0.3 + Chrome 158 内核打开培训站点，验证视频播放（含 DRM）与脚本注入；
 2. 目标机/U 盘验收：用便携包打开业务站点、重新登录并验证视频与脚本；
 3. 视反馈进入 M6：完整界面状态机、错误提示、「立即重启内核」与 `.zip` 批量导入。
 
 ## 已完成
 
-1. 技术选型：便携内核（v1.0.2 起为 Chrome for Testing 161）+ MV3 扩展 + .NET Framework 4.8 WPF 启动器；
+1. 技术选型：便携内核（v1.0.3 起为 Chrome 158，含 Widevine）+ MV3 扩展（CDP 注入）+ .NET Framework 4.8 WPF 启动器；
 2. 设计方案 `doc/DESIGN.md`、实现层方案 `doc/PROJECT.md`；
 3. 界面原型 `prototype/index.html`；真实脚本 gkexam v0.8.1 校验通过；
 4. M1：启动器骨架、路径探测、日志、单实例、图标、README/CHANGELOG；
@@ -334,7 +357,7 @@
    - `config.json` schema v3，原子写入（`.tmp` → `File.Replace` → `.bak`），损坏备份与配置自动修复；
    - 站点管理：添加/编辑/删除，名称/网址/身份校验；同一网址可建多个入口；
    - 身份管理：新增/重命名/删除；拦截最后一个身份与被引用身份；档案移入 `data/backup/deleted-profiles/`；
-   - 打开站点：按站点绑定身份拼装 `--user-data-dir` / `--load-extension`，同身份复用进程；
+   - 打开站点：按站点绑定身份拼装 `--user-data-dir` / `--remote-debugging-port=0`，CDP 加载扩展后导航；同身份复用进程；
    - 退出：有内核在跑时二次确认，宽限后 `taskkill /T /F`；
    - 顶部身份下拉持久化 `lastIdentity`，`管理` 打开身份管理窗口；
    - `test/ConsoleTests`：8 组 / 58 项断言全部通过；
@@ -438,6 +461,7 @@
 | 2026-12-06 | v1.0.2 换 Chrome for Testing 161.0.8204.0 | 开源快照不含 H.264/AAC，站点视频无法播放；用户要求随包内核直接支持视频，不依赖目标机浏览器 |
 | 2026-12-06 | 启动时自动补内核 AppContainer 读取权限 | 便携 CfT 子进程需 `ALL APPLICATION PACKAGES` 读权限，否则沙箱拒绝访问并致网络服务崩溃；自动授予比要求用户手动 icacls 更可靠 |
 | 2026-12-06 | CfT 许可在 NOTICE 如实说明，不套 BSD | CfT 为 Google 构建、含专有组件；沿用 BSD 全文会误导，NOTICE 记录版本、来源、ABOUT 与再分发提示 |
+| 2026-12-06 | v1.0.3 换便携 Chrome 158 并改用 CDP 注入 | CfT 无 Widevine，DRM 不发起 license；品牌版移除 `--load-extension`，需 CDP `Extensions.loadUnpacked`；用后台 target 确认安装完成后再导航 |
 | 2026-12-06 | 新档案首次启动分两步打开 | 该快照首次创建档案会丢弃命令行网址，先起窗口再复用档案导航 |
 | 2026-12-06 | 日志滚动改为 Background 异步 | 同步 `ScrollIntoView` 在布局中重入，连续日志触发 ItemsControl 不一致并退出 |
 | 2026-12-06 | 档案改为站点×身份，而非仅身份 | 用户要求「一个站点的浏览器」与账号绝对不串；同一身份跨站点也不应共享数据 |
@@ -587,7 +611,7 @@
 | 内核探测 | 通过 | 日志「内核已就绪：…\chromium\chromium.exe」 |
 | 全新档案首次打开 | 通过 | 打开 InjectTest 后标题变为 `UH-INJECTED`，页面出现 `INJECTED-OK` |
 | 已有档案再次打开 | 通过 | 直接带网址启动，注入结果同上；截图 `doc/images/kernel-injected.png` |
-| 扩展加载 | 通过 | `--load-extension` 生效；`world: "MAIN"` 脚本可改写页面 DOM 与标题 |
+| 扩展加载 | 通过 | v1.0.3 起 CDP `Extensions.loadUnpacked` 生效；`world: "MAIN"` 脚本可改写页面 DOM 与标题 |
 | 退出收口 | 通过 | 关闭主窗口 → 确认退出 → 内核进程 0 个、启动器进程 0 个 |
 | 日志稳定性 | 通过 | 连续日志不再触发 ItemsControl 异常，启动器保持运行至正常退出 |
 
@@ -642,7 +666,7 @@
 | 损坏恢复 | 通过 | 写入非法 JSON 后启动：生成 `config.corrupt-*.json`，恢复默认身份 |
 | 身份删除保护 | 通过 | 最后一个身份被拒；被站点引用被拒并列出站点名；未引用身份删除后档案进备份目录 |
 | 站点校验 | 通过 | 空名称、非 http(s)、非法网址、缺失身份均被拒；合法站点 id 为 `site_` + 6 位 |
-| 内核参数 | 通过 | 含独立 `--user-data-dir`、`--load-extension`、`--disable-extensions-except`、末位网址；缺内核时返回「内核尚未安装」 |
+| 内核参数 | 通过 | 含独立 `--user-data-dir`、`--remote-debugging-port=0`、末位网址；缺内核时返回「内核尚未安装」 |
 | 配置自动修复 | 通过 | 重复身份去重、空名称回填、缺失身份回退、空站点 id/名称修复、设置纠正 |
 | 进程登记/关闭 | 通过 | 登记后 AnyRunning=true；CloseAll 关闭 1 个进程并回到 false |
 | UI 实测：站点 A | 通过 | UI Automation 在界面新增站点 A，绑定默认身份 |
@@ -686,6 +710,8 @@
 | SendKeys 填文件对话框不可靠 | 焦点与自动完成时机不定，可能选中目录里其他文件 | 改 Win32：`GetDlgItem(1148)` → `ComboBox` → `Edit` 发 `WM_SETTEXT`，再对 ID 1 发 `BM_CLICK` |
 | 现代文件对话框层级与旧版不同 | 文件名 Edit 不在 `ComboBoxEx32` 直接子级 | 需再下钻一层 `ComboBox` 再找 `Edit`；按 `#32770` 类名 + 进程找窗口更稳 |
 | 首次打开停在 about:blank、地址栏却有网址 | 该快照首次创建档案时丢弃命令行网址 | 先不带网址起窗口，待主窗口句柄就绪后再复用档案打开网址 |
+| 扩展显示已加载但脚本不生效 | `Extensions.loadUnpacked` 在安装完成前即返回；此时立刻导航会让安装半途而废，档案里只留半条扩展记录 | 生成的扩展带空后台 `bg.js`；加载后轮询 target 列表，确认 `chrome-extension://<id>/` 出现再导航 |
+| DRM 视频仍无法播放 | Widevine CDM 已随包，但 license 请求仍需站点许可服务器可用且联网 | 先用 demonstration 流确认 CDM（`ks=com.widevine.alpha`），再查站点 license 接口与网络；回环调试端口仅本机可见 |
 | 连续写日志后启动器消失 | 同步 `ScrollIntoView` 在布局中重入触发 ItemsControl 不一致；异常处理里写日志再次触发 | 滚动改为 Background 优先级异步；异常与退出补日志 |
 | 启动器日志提示未找到内核 | `AppPaths` 以 exe 所在目录为根，不是仓库根 | 内核放 `YouhouBrowser.exe` 同级 `chromium\`；开发时可在 bin 目录建 junction |
 | 复开站点后新窗口「消失」 | `--new-window` 在该内核/分辨率下把新窗口放到屏幕外（x=1888） | 不再传 `--new-window`，复用进程并在原窗口新标签打开 URL |
@@ -696,8 +722,8 @@
 
 ## 已知限制
 
-1. 内核已换 Chrome for Testing 161.0.8204.0，本机 H.264/AAC 与真实 MP4 验证通过，但真实业务站点视频（尤其 DRM 课程）尚未验收；
-2. 未附带 Widevine CDM，加密视频可能无法播放；CfT 为 Google 构建（含专有组件），再分发需评估条款。NOTICE 已如实说明，原 BSD 全文仅作 Chromium 开源部分参考；
+1. 内核已换 Chrome 158.0.8127.108，H.264/AAC 与 Widevine 演示流验证通过，但真实业务站点视频（尤其 DRM 课程）尚未验收；
+2. Widevine 已随包，但 DRM 播放仍依赖站点 license 服务器可达；Chrome 为 Google 构建（含专有组件），再分发需评估条款。NOTICE 与 WidevineCdm/LICENSE 已如实说明；
 3. 全新档案首次打开会先留下一个空白「新标签页」，随后在同一窗口打开站点；
 4. 「待生效」目前是状态栏提示，尚无「立即重启内核」按钮；
 5. `.zip` 批量导入未实现，仅支持多选 `.user.js`；

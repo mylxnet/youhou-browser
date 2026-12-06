@@ -73,9 +73,13 @@ namespace YouhouApp.Services
                     new JProperty("name", ExtensionName),
                     new JProperty("version", ExtensionVersion),
                     new JProperty("description", "由优猴浏览器启动时自动生成，请勿手动修改。"),
+                    new JProperty("background", new JObject(new JProperty("service_worker", "bg.js"))),
                     new JProperty("content_scripts", contentScripts));
 
                 Directory.CreateDirectory(paths.ExtDir);
+                // 空后台用于向启动器确认扩展安装完成，再导航才不会丢注入。
+                File.WriteAllText(Path.Combine(paths.ExtDir, "bg.js"),
+                    "self.__youhouInjection = true;\n", new UTF8Encoding(false));
                 string dest = Path.Combine(paths.ExtDir, "manifest.json");
                 string temp = dest + ".tmp";
                 File.WriteAllText(temp, manifest.ToString(Formatting.Indented), new UTF8Encoding(false));
