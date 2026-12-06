@@ -1,10 +1,10 @@
 # 项目状态与交接
 
-> 版本：v1.0.3（DRM/Widevine + CDP 扩展注入；dist v1.0.3 已产出，最新发布仍 v1.0.0） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v1.0.3（DRM/Widevine + CDP 扩展注入；dist 与 GitHub Release v1.0.3 已发布） · 作者：by Mr lin · 更新：2026-12-06
 
 ## 当前阶段
 
-源码与测试已到 v1.0.3：按用户要求随包支持 Widevine（DRM）。CfT 161 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，含 H.264/AAC 与 WidevineCdm 4.10.3112.0）。品牌版 Chrome 137+ 已移除 `--load-extension`，注入扩展改为启动器通过调试协议 `Extensions.loadUnpacked` 加载；实测该命令在安装完成前返回，立即导航会使安装半途而废，因此生成的扩展新增空后台 `bg.js`，启动器确认后台 target 出现后再导航。Release 构建 0 警告 0 错误，`FileVersion 1.0.3.0`，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流 `ks=com.widevine.alpha`、1.2 s、768 px 播放成功；全新档案与 Chrome 161 档案副本均完成注入 + 导航。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。** 正式 dist 已产出 v1.0.3：`dist/YouhouApp-v1.0.3-win64/` 与同名 zip（282 个文件，260,223,618 字节，SHA256 `C2114E3A...233A56`），不含 config/profiles，包内 exe 哈希与实战一致；tag/Release 仍停留在 v1.0.0（Release ID `471135377`）。真实站点视频（含是否 DRM）与登录态沿用待人工验收。
+源码与测试已到 v1.0.3：按用户要求随包支持 Widevine（DRM）。CfT 161 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，含 H.264/AAC 与 WidevineCdm 4.10.3112.0）。品牌版 Chrome 137+ 已移除 `--load-extension`，注入扩展改为启动器通过调试协议 `Extensions.loadUnpacked` 加载；实测该命令在安装完成前返回，立即导航会使安装半途而废，因此生成的扩展新增空后台 `bg.js`，启动器确认后台 target 出现后再导航。Release 构建 0 警告 0 错误，`FileVersion 1.0.3.0`，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流 `ks=com.widevine.alpha`、1.2 s、768 px 播放成功；全新档案与 Chrome 161 档案副本均完成注入 + 导航。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。** 正式 dist 已产出 v1.0.3：`dist/YouhouApp-v1.0.3-win64/` 与同名 zip（282 个文件，260,223,618 字节，SHA256 `C2114E3A...233A56`），不含 config/profiles，包内 exe 哈希与实战一致；已打 tag `v1.0.3`（`ba919e8`）并创建 GitHub Release（ID `471222775`，资产 `841106932`，大小 260,223,618 字节，GitHub digest 与本地 SHA256 一致）。真实站点视频（含是否 DRM）与登录态沿用待人工验收。
 
 ## v1.0.3 DRM（Widevine）与注入迁移（2026-12-06）
 
@@ -30,7 +30,7 @@
 - [x] 包结构校验：282 条目、无 config/profiles/data/ext/logs、含 `chromium/chromium.exe` 与 `WidevineCdm/LICENSE`；exe SHA256 与实战一致（`5B782908...4A29F`）
 - [ ] 解压副本启动冒烟（单实例互斥被运行中的实战实例占用，待关闭后补测）
 - [ ] 真实站点视频（含 DRM）与登录态沿用人工验收
-- [x] 提交（`80b7db3`）；推送、tag/Release 待授权
+- [x] 提交并推送 `main`（`ba919e8`）；tag `v1.0.3` 与 GitHub Release 已发布（Release ID `471222775`，资产 `841106932`）
 
 ## v1.0.2 视频内核替换（2026-12-06）
 
@@ -342,6 +342,7 @@
 - v0.6.1～v0.6.3 已合并提交为 `9d87540`，未推送、未打标签；
 - v1.0.0 已部署到实战目录，正式 dist v1.0.0 已产出并完成 zip 完整性、解压启动冒烟；
 - v1.0.3 已部署到实战目录；正式 dist v1.0.3 已产出（干净发行，不含配置/档案），zip 结构与哈希已核对，副本启动冒烟因单实例互斥未做；
+- v1.0.3 已推送 `main`、打 tag 并创建 GitHub Release，zip 资产大小与 digest 已核对；
 - `dist/` 下保留旧版本包，尚未清理；
 - 跨机/跨 Windows 用户拷贝时登录态受 DPAPI 绑定限制，需重新登录；个人便携包默认不含 profiles，目标机首次打开站点必须重新登录。
 
