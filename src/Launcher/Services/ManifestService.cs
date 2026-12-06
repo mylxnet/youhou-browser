@@ -21,7 +21,7 @@ namespace YouhouApp.Services
     public sealed class ManifestService
     {
         public const string ExtensionVersion = "1.0.0";
-        public const string ExtensionName = "优猴桌面版脚本注入";
+        public const string ExtensionName = "优猴浏览器脚本注入";
 
         public ManifestResult Generate(AppPaths paths, AppConfig config)
         {
@@ -72,7 +72,7 @@ namespace YouhouApp.Services
                     new JProperty("manifest_version", 3),
                     new JProperty("name", ExtensionName),
                     new JProperty("version", ExtensionVersion),
-                    new JProperty("description", "由优猴桌面版启动时自动生成，请勿手动修改。"),
+                    new JProperty("description", "由优猴浏览器启动时自动生成，请勿手动修改。"),
                     new JProperty("content_scripts", contentScripts));
 
                 Directory.CreateDirectory(paths.ExtDir);

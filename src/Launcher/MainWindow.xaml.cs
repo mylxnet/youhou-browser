@@ -778,7 +778,7 @@ namespace YouhouApp
             {
                 var confirm = MessageBox.Show(
                     "还有浏览器窗口在运行，退出时会一并关闭。继续退出？",
-                    "退出优猴桌面版",
+                    "退出优猴浏览器",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes)

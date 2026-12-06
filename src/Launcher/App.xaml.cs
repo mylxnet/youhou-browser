@@ -65,7 +65,7 @@ namespace YouhouApp
             log.Info("启动检查完成");
         }
 
-        private const string MainWindowTitle = "优猴桌面版";
+        private const string MainWindowTitle = "优猴浏览器";
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
         {

@@ -1,6 +1,6 @@
-# 优猴桌面版 技术方案
+# 优猴浏览器 技术方案
 
-> 版本：v0.6.4（M8 脚本编辑器） · 作者：by Mr lin · 日期：2026-12-06
+> 版本：v0.6.5（品牌统一：优猴浏览器） · 作者：by Mr lin · 日期：2026-12-06
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -531,6 +531,8 @@ v0.6.2 界面调整：左栏标签顺序改为「站点」在前、「脚本」�
 v0.6.3 窗口标识：新增 `WindowTitleService`，启动器为已登记档案的可见顶层窗口追加 ` - 身份名`（如 `页面标题 - Chromium - 管理员`），页面自身改标题后 600ms 内补回；不改网页 `document.title`。`test/ConsoleTests` 增至 17 组 / 164 项断言；真实内核本地页实测初始与改名后标题均带身份名，退出码 0、内核 0 个。
 
 M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模式，左侧行号文本区、右侧实时解析预览（`@name`/`@version`/`@match`/`@run-at`/`@grant`/文件名），支持 Ctrl+S、载入示例与清空；`ImportService.ImportText` 复用字节解析与 `ImportParsed`，新增可选 `targetEntry` 使编辑固定更新原条目并保留 `enabled`/`order`，改名撞到其他脚本返回 E-IMP-023；新建同名仍走覆盖/另存/取消。`MainWindow` 增加「新建脚本/编辑/双击」入口，并在无内核运行时于打开站点前重建扩展与 manifest，使导入或编辑后的脚本无需重启启动器即可下次生效。`test/ConsoleTests` 增至 18 组 / 182 项断言；WPF UI Automation 完成新建、非法输入禁用保存、编辑回读与改版本保存，退出码 0。便携包重打为 `dist/YouhouApp-v0.6.4-win64/` 与 zip（481,747,136 字节，SHA256 `97F4918C...9419E1`），目录与解压副本冒烟通过。
+
+品牌统一（v0.6.5）：产品显示名由「优猴桌面版」改为「优猴浏览器」，同步到主窗口标题、应用入口标题、错误对话框标题、`Launcher.csproj` 的 AssemblyTitle/Product、扩展 manifest 名（`优猴浏览器脚本注入`）与描述、README/设计/技术/状态文档及界面原型；程序集名、包名与数据目录等内部标识保持 `YouhouApp` 不变。版本升至 0.6.5；Release 构建 0 警告 0 错误、182 项断言通过，UI Automation 实测窗口名与产品名均为「优猴浏览器」、FileVersion 0.6.5.0、退出码 0。便携包重打为 `dist/YouhouApp-v0.6.5-win64/` 与 zip（481,747,117 字节，SHA256 `AF3C42F0...1A80AC`），目录包与解压副本冒烟通过。
 
 ## 十六、风险与对策
 

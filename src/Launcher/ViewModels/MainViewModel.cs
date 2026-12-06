@@ -109,7 +109,7 @@ namespace YouhouApp.ViewModels
             catch (Exception ex)
             {
                 _log.Error("打开目录失败：" + ex.Message);
-                MessageBox.Show("无法打开目录：" + path, "优猴桌面版", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("无法打开目录：" + path, "优猴浏览器", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

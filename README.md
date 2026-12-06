@@ -1,11 +1,11 @@
-# 优猴桌面版
+# 优猴浏览器
 
-> **优猴桌面版** · WPF + 开源 Chromium / 让油猴脚本在离线内网电脑上直接跑起来
+> **优猴浏览器** · WPF + 开源 Chromium / 让油猴脚本在离线内网电脑上直接跑起来
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.6.4-0F766E)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.5-0F766E)](CHANGELOG.md)
 [![Stage](https://img.shields.io/badge/Stage-M8%20%E8%84%9A%E6%9C%AC%E7%BC%96%E8%BE%91%E5%99%A8-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
@@ -21,7 +21,7 @@
 - 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
 - 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M8 版本（v0.6.4）**：脚本页新增内置编辑器，可新建或编辑 `.user.js`，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。v0.6.4 便携目录与 zip 已产出，并通过目录包与解压副本冒烟；启动默认进入「站点」页，浏览器窗口标题追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。
+> 当前为 **M8 版本（v0.6.5）**：产品显示名统一为「优猴浏览器」。脚本页内置编辑器，可新建或编辑 `.user.js`，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。v0.6.5 便携目录与 zip 已重打，并通过目录包与解压副本冒烟。启动默认进入「站点」页，浏览器窗口标题追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。
 
 ### 🎯 核心特性
 
@@ -71,12 +71,12 @@
 
 **用户（部署即用）**
 
-解压 `YouhouApp-v0.6.4-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+解压 `YouhouApp-v0.6.5-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
 
 包内目录：
 
 ```text
-YouhouApp-v0.6.4-win64/
+YouhouApp-v0.6.5-win64/
 ├─ Launcher.exe              启动器
 ├─ Launcher.exe.config
 ├─ Newtonsoft.Json.dll
@@ -192,7 +192,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.4)** — the Scripts tab now has a built-in editor for creating or editing full `.user.js` files with live validation, backups and conflict handling; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.4 portable package and zip are built and smoke-tested both from the directory and an extracted copy; each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.5)** — the product display name is now unified as "优猴浏览器" (Youhou Browser); the Scripts tab has a built-in editor for creating or editing full `.user.js` files with live validation, backups and conflict handling; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.5 portable package and zip were rebuilt and smoke-tested from both the directory and an extracted copy. Each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
 
 ### Tech Stack
 
