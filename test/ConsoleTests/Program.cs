@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -46,6 +47,7 @@ namespace YouhouConsoleTests
                 Run("扩展脚本同步", TestScriptSync);
                 Run("manifest 生成", TestManifest);
                 Run("真实 gkexam 脚本（可选）", TestRealGkexam);
+                Run("便携打包", TestPortablePackage);
                 Run("进程登记与关闭", TestProcessRegistry);
             }
             finally
@@ -703,6 +705,150 @@ namespace YouhouConsoleTests
             Check(entry.grants.Count == 1 && entry.grants[0] == "none", "应记录 grant none");
             Check(entry.size == new FileInfo(path).Length, "大小应与源文件一致");
             Check(File.Exists(Path.Combine(paths.ScriptsDir, entry.file)), "源文件应写入脚本库");
+        }
+
+        private static void TestPortablePackage()
+        {
+            var paths = NewPaths("package");
+            File.WriteAllText(Path.Combine(paths.Root, "Launcher.exe"), "stub");
+            File.WriteAllText(Path.Combine(paths.Root, "Launcher.exe.config"), "stub");
+            File.WriteAllText(Path.Combine(paths.Root, "Newtonsoft.Json.dll"), "stub");
+            File.WriteAllText(Path.Combine(paths.Root, "LICENSE.txt"), "license");
+            File.WriteAllText(Path.Combine(paths.Root, "README.txt"), "readme");
+            File.WriteAllText(Path.Combine(paths.Root, "config.json.bak"), "backup");
+            File.WriteAllText(Path.Combine(paths.ChromiumDir, "chromium.exe"), "stub");
+            File.WriteAllText(Path.Combine(paths.ChromiumDir, "icudtl.dat"), "icu");
+            string licensesDir = Path.Combine(paths.Root, "LICENSES");
+            Directory.CreateDirectory(licensesDir);
+            File.WriteAllText(Path.Combine(licensesDir, "NOTICE.txt"), "notice");
+
+            File.WriteAllText(Path.Combine(paths.ProfilesDir, "cookie"), "secret");
+            File.WriteAllText(Path.Combine(paths.LogsDir, "app.log"), "log");
+            File.WriteAllText(Path.Combine(paths.BackupDir, "old.user.js"), "backup");
+            File.WriteAllText(Path.Combine(paths.ExtDir, "manifest.json"), "{}");
+            File.WriteAllText(Path.Combine(paths.ScriptsDir, "s_orphan.user.js"), "orphan");
+
+            var config = ConfigService.CreateDefault();
+            config.identities.Add(new IdentityEntry { id = "id_b", name = "账号B", note = "" });
+            config.sites.Add(new SiteEntry
+            {
+                id = "site_test",
+                name = "测试站",
+                url = SameUrl,
+                identityId = "default"
+            });
+            config.sites.Add(new SiteEntry
+            {
+                id = "site_test2",
+                name = "测试站2",
+                url = SameUrl,
+                identityId = "id_b"
+            });
+
+            var parser = new UserscriptParser();
+            byte[] scriptBytes = Encoding.UTF8.GetBytes(MakeScript("打包测试", "1.0.0"));
+            var parsed = parser.Parse(scriptBytes, "p.user.js");
+            Check(parsed.Ok, "打包测试脚本应解析成功");
+            var imported = new ImportService(paths).ImportParsed(scriptBytes, parsed.Script, config, null);
+            Check(imported.Ok, "打包测试脚本应导入成功：" + imported.Message);
+
+            var script = config.scripts[0];
+            script.sourceFile = @"C:\Users\me\Desktop\p.user.js";
+            string scriptPath = Path.Combine(paths.ScriptsDir, script.file);
+
+            var service = new PortablePackageService(paths, config, new LogService(paths));
+            var plan = service.BuildPlan();
+            Check(plan.SiteCount == 2, "打包清单应统计 2 个站点");
+            Check(plan.IdentityCount == 2, "打包清单应统计 2 个身份");
+            Check(plan.ScriptCount == 1 && plan.EnabledScriptCount == 1, "打包清单应统计 1 个启用脚本");
+            Check(plan.Files.Any(f => f.EntryPath == "Launcher.exe"), "应包含启动器");
+            Check(plan.Files.Any(f => f.EntryPath == "chromium/chromium.exe"), "应包含内核");
+            Check(plan.Files.Any(f => f.EntryPath == "LICENSES/NOTICE.txt"), "应包含许可目录");
+            Check(plan.Files.Any(f => f.EntryPath == "data/scripts/" + script.file), "应包含脚本");
+            Check(!plan.Files.Any(f => f.EntryPath.StartsWith("profiles/")), "不应包含登录档案");
+            Check(!plan.Files.Any(f => f.EntryPath.StartsWith("logs/")), "不应包含日志");
+            Check(!plan.Files.Any(f => f.EntryPath.StartsWith("data/backup/")), "不应包含备份");
+            Check(!plan.Files.Any(f => f.EntryPath.StartsWith("ext/")), "不应包含扩展缓存");
+            Check(!plan.Files.Any(f => f.EntryPath == "data/scripts/s_orphan.user.js"), "不应包含孤儿脚本");
+
+            string output = Path.Combine(_tempRoot, "portable-output.zip");
+            var result = service.Create(plan, output, null, CancellationToken.None);
+            Check(result.Ok, "打包应成功：" + result.Error);
+            Check(File.Exists(output), "打包后 zip 应存在");
+            Check(result.Size > 0, "zip 大小应大于 0");
+            Check(result.Sha256 != null && result.Sha256.Length == 64, "应返回 SHA256");
+
+            string root = Path.GetFileNameWithoutExtension(output);
+            using (var zip = ZipFile.OpenRead(output))
+            {
+                var names = zip.Entries.Select(e => e.FullName).ToList();
+                Check(names.Contains(root + "/Launcher.exe"), "zip 应包含顶层启动器");
+                Check(names.Contains(root + "/chromium/chromium.exe"), "zip 应包含内核");
+                Check(names.Contains(root + "/data/scripts/" + script.file), "zip 应包含脚本");
+                Check(names.Contains(root + "/config.json"), "zip 应包含配置");
+                Check(names.Contains(root + "/README-PACKAGE.txt"), "zip 应包含打包说明");
+                Check(!names.Any(n => n.StartsWith(root + "/profiles/")), "zip 不应包含登录档案");
+                Check(!names.Any(n => n.StartsWith(root + "/logs/")), "zip 不应包含日志");
+                Check(!names.Any(n => n.StartsWith(root + "/data/backup/")), "zip 不应包含备份");
+                Check(!names.Any(n => n.StartsWith(root + "/ext/")), "zip 不应包含扩展缓存");
+                Check(!names.Any(n => n == root + "/config.json.bak"), "zip 不应包含配置备份");
+                Check(!names.Any(n => n == root + "/data/scripts/s_orphan.user.js"), "zip 不应包含孤儿脚本");
+
+                var configEntry = zip.GetEntry(root + "/config.json");
+                Check(configEntry != null, "zip 应包含 config.json");
+                string json;
+                using (var reader = new StreamReader(configEntry.Open(), Encoding.UTF8, true))
+                {
+                    json = reader.ReadToEnd();
+                }
+                Check(!json.Contains(@"C:\Users\me"), "配置快照不应包含本机导入路径");
+                var packaged = JObject.Parse(json);
+                Check(((JArray)packaged["scripts"]).Count == 1, "配置快照应保留脚本");
+                Check(packaged["scripts"][0]["sourceFile"] == null, "配置快照应移除 sourceFile");
+
+                var readmeEntry = zip.GetEntry(root + "/README-PACKAGE.txt");
+                string readme;
+                using (var reader = new StreamReader(readmeEntry.Open(), Encoding.UTF8, true))
+                {
+                    readme = reader.ReadToEnd();
+                }
+                Check(readme.Contains("不包含登录档案"), "打包说明应提示不含登录档案");
+            }
+
+            var cts = new CancellationTokenSource();
+            cts.Cancel();
+            string canceledPath = Path.Combine(_tempRoot, "portable-cancel.zip");
+            var canceled = service.Create(plan, canceledPath, null, cts.Token);
+            Check(canceled.Canceled, "取消后应返回取消状态");
+            Check(!File.Exists(canceledPath), "取消后不应生成 zip");
+            Check(!Directory.GetFiles(_tempRoot, "*.partial", SearchOption.AllDirectories).Any(),
+                "取消后不应残留 partial 文件");
+
+            byte[] savedScript = File.ReadAllBytes(scriptPath);
+            File.Delete(scriptPath);
+            bool missingBlocked = false;
+            try
+            {
+                service.BuildPlan();
+            }
+            catch (InvalidOperationException ex)
+            {
+                missingBlocked = ex.Message.Contains("源文件缺失");
+            }
+            Check(missingBlocked, "脚本源文件缺失时应阻止打包");
+            File.WriteAllBytes(scriptPath, savedScript);
+
+            File.Delete(Path.Combine(paths.ChromiumDir, "chromium.exe"));
+            bool kernelBlocked = false;
+            try
+            {
+                service.BuildPlan();
+            }
+            catch (InvalidOperationException ex)
+            {
+                kernelBlocked = ex.Message.Contains("缺少内核");
+            }
+            Check(kernelBlocked, "内核缺失时应阻止打包");
         }
 
         private static void TestProcessRegistry()

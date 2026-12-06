@@ -101,8 +101,9 @@
                     </Button>
                     <Button Content="管理" Click="ManageIdentities_Click" Margin="8,0,0,0"
                             Style="{StaticResource FlatButton}" />
-                    <Button Content="设置" Margin="8,0,0,0" Style="{StaticResource FlatButton}"
-                            IsEnabled="False" ToolTip="设置功能将在后续阶段接入" />
+                    <Button x:Name="PackageButton" Content="打包" Click="Package_Click" Margin="8,0,0,0"
+                            Style="{StaticResource FlatButton}"
+                            ToolTip="把当前站点、身份、脚本和内核打包为便携 zip" />
                 </StackPanel>
             </Grid>
         </Border>

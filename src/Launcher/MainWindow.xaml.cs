@@ -426,6 +426,15 @@ namespace YouhouApp
             RefreshSiteList(_selectedSiteId);
         }
 
+        private void Package_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new PackageWindow(_paths, _config, _log)
+            {
+                Owner = this
+            };
+            dialog.ShowDialog();
+        }
+
         private ScriptRow SelectedScript
         {
             get { return ScriptList.SelectedItem as ScriptRow; }

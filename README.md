@@ -5,9 +5,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.6.6-0F766E)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v0.7.0-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
-[![Stage](https://img.shields.io/badge/Stage-M8%20%E8%84%9A%E6%9C%AC%E7%BC%96%E8%BE%91%E5%99%A8-B45309)](doc/PROJECT_STATE.md)
+[![Stage](https://img.shields.io/badge/Stage-M9%20%E4%BE%BF%E6%90%BA%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -22,7 +22,7 @@
 - 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
 - 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M8 版本（v0.6.6）**：界面改为「站点为主」，主窗口打开即见站点列表；顶栏「脚本」入口进入整页脚本管理，可上传、新建、编辑、启用/禁用和删除，改动即时汇总。脚本页内置编辑器，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。v0.6.6 便携目录与 zip 已重打，并通过目录包与解压副本冒烟。
+> 当前为 **M9 版本（v0.7.0）**：顶栏原「设置」占位改为「打包」，可把当前站点、身份、脚本、启动器与内核打成个人便携 zip。默认排除登录档案、日志、备份与缓存，配置中不写入本机路径；解压到另一台电脑或 U 盘即可运行，首次打开站点重新登录。界面仍为「站点为主」，顶栏「脚本」进入整页脚本管理，内置编辑器保存后实时校验、备份并入库。
 
 ### 🎯 核心特性
 
@@ -41,7 +41,7 @@
 | 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
 | 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
 | 窗口标识 | 浏览器窗口标题（任务栏悬停名称）追加身份名，页面换标题后自动补回 | 已完成 |
-| 便携包 | exe + DLL + `chromium/` + 许可证打成目录与 zip，解压即用 | 已完成 |
+| 内置打包 | 顶栏「打包」把当前站点、身份、脚本与内核打成个人便携 zip；默认不含登录档案/日志/备份，解压即用 | 已完成 |
 
 ### 📸 界面
 
@@ -73,7 +73,7 @@
 
 **用户（部署即用）**
 
-解压 `YouhouApp-v0.6.6-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+解压官方包 `YouhouApp-v0.6.6-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。从 v0.7.0 起，也可以在已配置好的启动器里点顶栏「打包」，直接生成包含当前站点、身份、脚本和内核的个人便携包，不需要手工复制目录。
 
 包内目录：
 
@@ -87,7 +87,10 @@ YouhouApp-v0.6.6-win64/
 └─ README.txt                启动与便携注意事项
 ```
 
+应用内「打包」生成的 zip 在根目录下多一个以包名命名的文件夹，内含 `config.json` 与 `README-PACKAGE.txt`；`config.json` 已移除本机脚本路径，登录档案不打包。
+
 - 站点、身份、脚本、登录档案全部写在包内；换机请整包拷贝，登录态和已存密码受 Windows 用户绑定保护，跨机器/跨用户不通用；
+- 使用「打包」生成的个人便携包默认不含 `profiles/`、日志和备份；到新机器解压后首次打开站点需要重新登录；
 - 程序目录必须可写；只读位置（如部分光盘）会直接报错退出；
 - 包内 `LICENSES/NOTICE.txt` 记录了内核版本、源码地址与第三方许可说明。
 
@@ -134,13 +137,14 @@ youhou/
 │  ├─ Assets/              应用图标
 │  ├─ App.xaml             应用入口、单实例
 │  ├─ MainWindow.xaml      主界面
+│  ├─ PackageWindow.xaml   便携打包对话框
 │  ├─ ScriptEditorWindow.xaml 脚本编辑器
 │  ├─ SiteEditWindow.xaml  站点编辑对话框
 │  └─ IdentityManagerWindow.xaml 身份管理
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
 ├─ prototype/              界面原型（HTML，含脚本编辑器 demo）
-├─ test/ConsoleTests/      net48 控制台测试（182 项断言）
+├─ test/ConsoleTests/      net48 控制台测试（19 组 / 221 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
 ├─ chromium/               便携内核（体积大，不入库；放在 exe 同级）
@@ -166,6 +170,7 @@ youhou/
 | 新建/编辑脚本 | 顶栏「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
 | 启停脚本 | 顶栏「脚本」→ 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
 | 管理身份 | 顶栏「管理」，或切换顶栏「身份」下拉作为默认身份 |
+| 生成个人便携包 | 顶栏「打包」→ 选择保存位置 → 开始打包；默认不含登录档案，目标机首次打开需重新登录 |
 | 再次打开启动器 | 直接双击，会唤起已运行的窗口 |
 | 构建最新版本 | `dotnet build src/Launcher/Launcher.csproj -c Release` |
 | 运行测试 | `dotnet run --project test/ConsoleTests -c Release` |
@@ -194,7 +199,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.6)** — the main window is now site-first; a top-bar **Scripts** button opens a full-page manager for uploading, creating, editing, enabling/disabling and deleting scripts, with live counts. The built-in editor validates and backs up `.user.js` files on save; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.6 portable directory and zip were rebuilt and smoke-tested from both the directory and an extracted copy. Each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M9 (v0.7.0)** — the top-bar **Package** button creates a personal portable zip containing the current sites, identities, scripts, launcher and kernel. Login profiles, logs and backups are excluded by default, and the saved config contains no machine-local paths; extract it on another PC or USB drive and log in again on first open. The main window stays site-first, with a full-page script manager and built-in editor.
 
 ### Tech Stack
 
