@@ -1,12 +1,52 @@
 # 项目状态与交接
 
-> 版本：v0.7.0（多身份为主 + 内置打包） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v1.0.0（多身份为主 + 内置打包 + 启动器更名） · 作者：by Mr lin · 更新：2026-12-06
 
 ## 当前阶段
 
-源码、文档与测试已到 v0.7.0：产品定位调整为「多身份隔离登录为主、油猴脚本为可选增强」，README/DESIGN/PROJECT/状态文档已统一。顶栏原禁用「设置」占位替换为「打包」，可把当前站点、身份、脚本、启动器与内核生成个人便携 zip。打包默认排除登录档案、日志、备份、扩展缓存与未引用脚本；配置快照移除本机 `sourceFile`，包内相对路径可直接在其他电脑或 U 盘运行，首次打开站点需重新登录。Release 构建 0 警告 0 错误，ConsoleTests 19 组 / 221 项断言通过；WPF UI Automation 已从顶栏打开打包对话框、设置输出路径并完成生成 zip；另用完整内核与真实配置生成 494,634,057 字节临时包（273 条目，SHA256 `4E57313D...B88BE4`），解压副本启动日志为 v0.7.0、身份 3 个 / 站点 2 个 / 脚本 4 个、扩展复制 4 个脚本，退出码 0。**v0.7.0 已提交并推送（代码 `a75073d`，文档 `a7b6c77`），已部署到 `D:\mysoft\YouhouApp`（0.7.0.0，保留 config/data/profiles）；正式 dist 已产出为 `dist/YouhouApp-v0.7.0-win64/` 与同名 zip（267 个文件，494,309,545 字节，SHA256 `E1098BC6...931F20`），zip 完整性通过，解压副本启动日志 v0.7.0、退出码 0；目标机解压与真实业务站点重新登录验收待做。**
+源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist 最新仍为 v0.7.0，v1.0.0 尚未重打正式包；目标机与真实业务站点重新登录验收待做。
 
-## 当前调整：文档重新定位（2026-12-06）
+## v1.0.0 启动器更名与实战目录更新（2026-12-06）
+
+**目标**：把用户可见的 `Launcher.exe` 改为更直观的 `YouhouBrowser.exe`，按大版本发布，并更新实战目录且不破坏用户配置、档案与脚本。
+
+**变更**
+
+1. `Launcher.csproj`：`AssemblyName` 改为 `YouhouBrowser`，`Version` 1.0.0，`AssemblyVersion`/`FileVersion` 1.0.0.0；项目文件与根命名空间不变；
+2. `app.manifest`：程序集标识改为 `YouhouApp.Browser`；
+3. `App.xaml.cs`：单实例互斥体改为 `Local\YouhouApp.Browser`；
+4. `PortablePackageService`：打包白名单改为 `YouhouBrowser.exe` / `YouhouBrowser.exe.config`，包内说明同步；
+5. `ConsoleTests`：打包夹具、白名单断言与 zip 顶层启动器断言同步；
+6. README、CHANGELOG、DESIGN、PROJECT、PROJECT_STATE 与部署目录 `README.txt`、`LICENSES/NOTICE.txt` 更新到新文件名与 v1.0.0。
+
+**完成清单**
+
+- [x] 代码更名、版本升级与打包白名单同步
+- [x] Release 构建 0 警告 0 错误，产物 `YouhouBrowser.exe`，FileVersion 1.0.0.0
+- [x] ConsoleTests 19 组 / 221 项断言通过
+- [x] 部署前轻量回滚备份：`D:\mysoft\YouhouApp-backup-20261206-191905-v0.7.0-pre-v1.0.0`
+- [x] 实战目录替换 `YouhouBrowser.exe` / `.config`，移除旧 `Launcher.exe` / `.config`
+- [x] `config.json`、`data/`、`profiles/`、`ext/`、`logs/` 保留，配置哈希不变
+- [x] 实战目录新 exe 冒烟：窗口、日志、版本、退出码与无残留均通过
+- [ ] 目标机/U 盘与真实业务站点重新登录验收
+- [ ] 重打 v1.0.0 正式 dist（本次未授权）
+
+**验证记录**
+
+| 项目 | 结果 |
+|---|---|
+| Release 构建 | 0 警告 0 错误；`src/Launcher/bin/Release/net48/YouhouBrowser.exe` |
+| ConsoleTests | 19 组 / 221 项断言通过 |
+| 产物版本 | FileVersion 1.0.0.0，ProductVersion `1.0.0+1ec5a6d...` |
+| 部署前备份 | `D:\mysoft\YouhouApp-backup-20261206-191905-v0.7.0-pre-v1.0.0` |
+| 实战目录部署 | `YouhouBrowser.exe` 175,104 字节，SHA256 `E0B54582...A28692`；`.config` 174 字节 |
+| 配置保持 | 部署前后 `config.json` SHA256 均为 `DD6CDAFB...A03F6F` |
+| 目录保持 | `data/`、`profiles/`（2 个站点档案）、`ext/`、`logs/` 保留 |
+| 启动冒烟 | 窗口标题「优猴浏览器」；日志 v1.0.0；配置 3 身份 / 2 站点 / 4 脚本；扩展复制 4 个脚本；退出码 0；无残留进程 |
+| 旧文件 | 已移除 `Launcher.exe` 与 `Launcher.exe.config`，回滚备份保留 |
+| 未验证 | 目标机/U 盘启动、真实业务站点重新登录、脚本注入 |
+
+## 前轮：文档重新定位（v0.7.0，2026-12-06）
 
 **决定**：产品主要功能已从“脚本增强”转为“同一站点多身份隔离登录”；油猴脚本保留为可选增强。
 
@@ -214,18 +254,18 @@
 | v0.6.2 | `dist/YouhouApp-v0.6.2-win64.zip` | 494,290,756 | `3DBBA3FF287837B13F906A625037F814CC79AD9F97FC51949A5B413ABBB3CC2B` |
 | v0.6.3 | `dist/YouhouApp-v0.6.3-win64.zip` | 494,292,057 | `B6847826B9FCF89A5AF3D3A35A3F7D676D39A3C8E19B920A3891A17671E40938` |
 
-**风险与遗留（截至 v0.7.0）**
+**风险与遗留（截至 v1.0.0）**
 
 - 身份名在页面换标题后最多约 600ms 内恢复，期间任务栏悬停可能短暂缺少身份名；
 - 便携包只做了启动与打包冒烟，未在包内打开业务站点做完整登录验收；
 - v0.6.1～v0.6.3 已合并提交为 `9d87540`，未推送、未打标签；
-- v0.7.0 已提交并部署，正式 dist v0.7.0 已产出并完成 zip 完整性、解压启动冒烟；
+- v1.0.0 已部署到实战目录，正式 dist 仍为 v0.7.0，v1.0.0 尚未重打正式包；
 - `dist/` 下保留旧版本包，尚未清理；
 - 跨机/跨 Windows 用户拷贝时登录态受 DPAPI 绑定限制，需重新登录；个人便携包默认不含 profiles，目标机首次打开站点必须重新登录。
 
 **下一步**
 
-1. 目标机/U 盘验收：用 v0.7.0 正式 dist 或个人便携包打开业务站点、重新登录并验证脚本注入；
+1. 目标机/U 盘验收：用 v1.0.0 实战目录或个人便携包（`YouhouBrowser.exe`）打开业务站点、重新登录并验证脚本注入；
 2. 在 `D:\mysoft\YouhouApp` 用真实账号验收多身份登录、脚本注入与退出收口；
 3. 视反馈进入 M6：完整界面状态机、错误提示、「立即重启内核」与 `.zip` 批量导入。
 
@@ -589,7 +629,7 @@
 | 现代文件对话框层级与旧版不同 | 文件名 Edit 不在 `ComboBoxEx32` 直接子级 | 需再下钻一层 `ComboBox` 再找 `Edit`；按 `#32770` 类名 + 进程找窗口更稳 |
 | 首次打开停在 about:blank、地址栏却有网址 | 该快照首次创建档案时丢弃命令行网址 | 先不带网址起窗口，待主窗口句柄就绪后再复用档案打开网址 |
 | 连续写日志后启动器消失 | 同步 `ScrollIntoView` 在布局中重入触发 ItemsControl 不一致；异常处理里写日志再次触发 | 滚动改为 Background 优先级异步；异常与退出补日志 |
-| 启动器日志提示未找到内核 | `AppPaths` 以 exe 所在目录为根，不是仓库根 | 内核放 `Launcher.exe` 同级 `chromium\`；开发时可在 bin 目录建 junction |
+| 启动器日志提示未找到内核 | `AppPaths` 以 exe 所在目录为根，不是仓库根 | 内核放 `YouhouBrowser.exe` 同级 `chromium\`；开发时可在 bin 目录建 junction |
 | 复开站点后新窗口「消失」 | `--new-window` 在该内核/分辨率下把新窗口放到屏幕外（x=1888） | 不再传 `--new-window`，复用进程并在原窗口新标签打开 URL |
 | 便携包首次打开是空白「无标题」 | 新档案首个窗口出现时，第二个进程的导航命令可能早于实例通道就绪；U 盘/新目录更慢 | `WaitForWindow` 后等待 1.5 秒再导航；新档案仍会先短暂出现空白新标签页 |
 | 批量替换 README 版本号后出现乱码、丢 emoji | Windows PowerShell 5.1 的 `Get-Content`/`Set-Content` 按 GBK 解码 UTF-8 文件 | 从 `git show HEAD:README.md` 恢复，再用编辑器逐处精确替换，不对整文件转码 |
@@ -630,7 +670,7 @@
 dotnet build src/Launcher/Launcher.csproj -c Release
 
 # 运行
-src\Launcher\bin\Release\net48\Launcher.exe
+src\Launcher\bin\Release\net48\YouhouBrowser.exe
 
 # 测试（19 组 / 221 项断言）
 dotnet run --project test/ConsoleTests -c Release
@@ -638,7 +678,7 @@ dotnet run --project test/ConsoleTests -c Release
 # 查看日志（构建产物目录内）
 type src\Launcher\bin\Release\net48\logs\app-*.log
 
-# 便携包（不入库；正式 dist 最新为 v0.7.0；应用内「打包」可生成个人包）
+# 便携包（不入库；正式 dist 最新仍为 v0.7.0；实战目录已升级 v1.0.0；应用内「打包」可生成个人包）
 dir dist\YouhouApp-v0.7.0-win64
 Get-FileHash dist\YouhouApp-v0.7.0-win64.zip -Algorithm SHA256
 ```

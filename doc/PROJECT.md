@@ -1,6 +1,6 @@
 # 优猴浏览器 技术方案
 
-> 版本：v0.7.0（多身份为主 + 内置打包） · 作者：by Mr lin · 日期：2026-12-06
+> 版本：v1.0.0（多身份为主 + 内置打包 + 启动器更名） · 作者：by Mr lin · 日期：2026-12-06
 > 产品定位：多身份隔离登录为主，油猴脚本为可选增强。
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
@@ -384,7 +384,7 @@ chromium.exe
 
 | 风险 | 处理 |
 |---|---|
-| 双开启动器 | 命名互斥体 `Global\YouhouApp.Launcher` |
+| 双开启动器 | 命名互斥体 `Local\YouhouApp.Browser` |
 | 配置写一半 | 临时文件 + `File.Replace` |
 | 浏览器读 manifest 时被改 | 只在启动前生成，运行期不写 |
 | 同身份双启动 | Chromium 自身复用；启动器记录"已运行" |
@@ -440,7 +440,7 @@ pwsh scripts/fetch-kernel.ps1        # 按 tools/kernel.json 下载并校验 SHA
 # 2. 构建启动器
 dotnet build src/Launcher/Launcher.csproj -c Release
 # 3. 组装目录
-#    dist/YouhouApp-v<版本>-win64/：Launcher.exe + Launcher.exe.config
+#    dist/YouhouApp-v<版本>-win64/：YouhouBrowser.exe + YouhouBrowser.exe.config
 #    + Newtonsoft.Json.dll + chromium/ + LICENSES/ + README.txt
 # 4. 打包
 #    C:\Windows\System32\tar.exe -a -c -f dist\YouhouApp-v<版本>-win64.zip -C dist YouhouApp-v<版本>-win64
@@ -451,7 +451,7 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 - 二进制、内核、profile 不入 git；
 - 打包脚本与 `tools/kernel.json` 保留；
 - 应用内打包（v0.7.0）：顶栏「打包」按白名单生成个人便携 zip（启动器、DLL、内核、许可证、配置引用脚本、配置快照、包内说明），默认排除 profiles/logs/backup/ext/缓存；配置快照移除 `sourceFile`；解压后首次打开站点需重新登录；
-- 包内启动器保持 `Launcher.exe`，版本写入 exe 属性、界面、README 与包名；
+- 包内启动器为 `YouhouBrowser.exe`（项目文件仍为 `Launcher.csproj`），版本写入 exe 属性、界面、README 与包名；
 - 包名 ASCII，目录与 zip 同名；
 - 内核升级：替换 `chromium/`，保留 `profiles/` 与 `data/`；
 - 随包附对应内核修订版的 BSD 全文、Newtonsoft MIT 与 `NOTICE.txt`；该快照未内置 `LICENSES.chromium.html`，已在 NOTICE 中说明来源与获取方式。
@@ -546,6 +546,8 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 品牌统一（v0.6.5）：产品显示名由「优猴桌面版」改为「优猴浏览器」，同步到主窗口标题、应用入口标题、错误对话框标题、`Launcher.csproj` 的 AssemblyTitle/Product、扩展 manifest 名（`优猴浏览器脚本注入`）与描述、README/设计/技术/状态文档及界面原型；程序集名、包名与数据目录等内部标识保持 `YouhouApp` 不变。版本升至 0.6.5；Release 构建 0 警告 0 错误、182 项断言通过，UI Automation 实测窗口名与产品名均为「优猴浏览器」、FileVersion 0.6.5.0、退出码 0。便携包重打为 `dist/YouhouApp-v0.6.5-win64/` 与 zip（481,747,973 字节，SHA256 `2F7CAE50...0CB9FB`），目录包与解压副本冒烟通过。
 
 界面重排（v0.6.6）：按先前确认的 B 方案落地。主窗口取消左栏「站点/脚本」标签页，站点列表常驻；顶栏新增带数量徽标的「脚本」按钮，点击后在主窗口内整页切换脚本管理，不另开窗口。管理页含「‹ 返回站点」、总数/启用统计、上传/新建/编辑/启用禁用/删除工具栏、五列表格（名称与文件、版本、匹配、状态、导入时间）与底部统计；双击行仍可编辑。上传/新建/编辑/冲突/备份/启停/删除完全复用既有服务。版本升至 0.6.6；Release 构建 0 警告 0 错误、182 项断言通过；WPF UI Automation 验证旧标签已移除、整页可开关、统计与 4 行列表渲染、禁用/启用刷新、返回站点；README 截图同步更新。便携包重打为 `dist/YouhouApp-v0.6.6-win64/` 与 zip（481,748,962 字节，268 个文件，SHA256 `6D55F7EE...84E981`），目录包与解压副本冒烟通过。
+
+启动器更名（v1.0.0）：用户可见可执行文件由 `Launcher.exe` 改为 `YouhouBrowser.exe`，输出配置同步为 `YouhouBrowser.exe.config`；项目文件 `Launcher.csproj`、根命名空间 `YouhouApp` 与目录结构保持不变。`app.manifest` 程序集标识改为 `YouhouApp.Browser`，单实例互斥体由 `Local\YouhouApp.Launcher` 改为 `Local\YouhouApp.Browser`。应用内打包白名单、包内 `README-PACKAGE.txt`、控制台打包测试与用户/开发文档全部切换到新文件名。版本升至 1.0.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 19 组 / 221 项断言通过，产物 FileVersion 1.0.0.0。
 
 内置便携打包（v0.7.0）：顶栏原「设置」占位改为「打包」。新增 `PortablePackageService` 与 `PackageWindow`：服务按白名单构建打包计划，校验启动器文件、内核、脚本存在性/大小/SHA256，收集配置引用的脚本与 `chromium/`、`LICENSES/` 等；默认排除 `profiles/`、`logs/`、`data/backup/`、`ext/`、缓存与未引用脚本。配置以 `JObject` 快照写入，逐条移除脚本 `sourceFile`；包内附加 `README-PACKAGE.txt`。写入使用 ZIP64、UTF-8 文件名与 1 MB 流式复制，先写 `.partial` 再原子改名，检查剩余空间并支持取消，完成后计算 SHA256。版本升至 0.7.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 增至 19 组 / 221 项断言；WPF UI Automation 从顶栏打开对话框、核对摘要、设置路径并完成生成 zip，包内配置不含本机路径，退出码 0。完整内核临时包（494,634,057 字节、273 条目、SHA256 `4E57313D...B88BE4`）无 profiles/logs/backup/ext 条目，解压副本启动日志为 v0.7.0、身份 3 / 站点 2 / 脚本 4、扩展复制 4 个脚本，退出码 0。已提交并推送 `a75073d`，部署到 `D:\mysoft\YouhouApp`（0.7.0.0，config/data/profiles 保留），本机启动与打包预检通过。文档同期重新定位为「多身份为主、脚本为副」。正式 dist v0.7.0 已产出：`dist/YouhouApp-v0.7.0-win64/` 与同名 zip，267 个文件、494,309,545 字节、SHA256 `E1098BC6...931F20`，zip 完整性通过，解压副本启动日志 v0.7.0、退出码 0；目标机真实业务站点重新登录尚待验收。
 

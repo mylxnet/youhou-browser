@@ -1,7 +1,7 @@
 # 优猴浏览器（YouhouApp）设计方案
 
 > 名称可改。定位：多身份隔离登录为主，油猴脚本为可选增强；自带浏览器内核，离线便携。
-> 版本：v0.7.0（多身份为主 + 内置打包） · 作者：by Mr lin · 日期：2026-12-06
+> 版本：v1.0.0（多身份为主 + 内置打包 + 启动器更名） · 作者：by Mr lin · 日期：2026-12-06
 
 ---
 
@@ -214,10 +214,10 @@ Chromium（每个站点×身份档案一个进程）
 - 界面固定提示「仅导入可信来源的脚本」，不省略；
 - 程序不联网下载脚本，`@require` 外链一律要求本地化。
 
-### 8.9 内置便携打包（v0.7.0）
+### 8.9 内置便携打包（v0.7.0 引入）
 
 - 顶栏原禁用「设置」占位改为「打包」，打开模态对话框；主界面不新增常驻区域；
-- 打包计划按白名单收集：`Launcher.exe`、`Launcher.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`LICENSE.txt`、`README.txt`、配置引用的脚本、配置快照与 `README-PACKAGE.txt`；
+- 打包计划按白名单收集：`YouhouBrowser.exe`、`YouhouBrowser.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`LICENSE.txt`、`README.txt`、配置引用的脚本、配置快照与 `README-PACKAGE.txt`；
 - 默认排除 `profiles/`（登录档案约 1.3 GB，且受 Windows DPAPI 绑定）、`logs/`、`data/backup/`、`ext/`、缓存、`config.bak` 与未被配置引用的脚本；
 - 配置以当前 `AppConfig` 生成快照，逐条移除脚本的 `sourceFile`，包内不写本机绝对路径；脚本 `file` 仍为文件名，运行时从包内 `data/scripts/` 读取；
 - 打包前校验脚本存在、大小与 SHA256；缺内核、缺启动器文件或脚本不一致时拒绝打包并在对话框列出原因；
@@ -283,7 +283,7 @@ chromium.exe
 1. 内核：下载稳定版 zip → 记录来源与 SHA256 → 解压到 `chromium/`；
 2. 扩展：`ext/` 目录直接加载，无需打 crx；
 3. 启动器：`dotnet build -c Release`（net48）；
-4. 产物：目录 `dist/YouhouApp-vX.Y.Z-win64/` 与同名 `.zip`，含 `Launcher.exe`、`Launcher.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`README.txt`；
+4. 产物：目录 `dist/YouhouApp-vX.Y.Z-win64/` 与同名 `.zip`，含 `YouhouBrowser.exe`、`YouhouBrowser.exe.config`、`Newtonsoft.Json.dll`、`chromium/`、`LICENSES/`、`README.txt`；
 5. 许可：随包附对应内核修订版的 BSD 全文、Newtonsoft MIT 与 `NOTICE.txt`；该 Chromium 快照未内置 `LICENSES.chromium.html` 与 credits 页，已在 NOTICE 中说明；
 6. 压缩：Windows 自带 `tar.exe -a -c -f` 生成 zip，记录大小与 SHA256；
 7. 二进制与内核不入 git，打包脚本与素材保留在 `scripts/`；
@@ -394,3 +394,4 @@ chromium.exe
 | v0.6.5 | 2026-12-06 | 品牌统一：产品显示名由「优猴桌面版」改为「优猴浏览器」，同步窗口标题、exe 元数据、扩展 manifest 名与预览、文档；项目改为 MIT 开源；便携包重打并通过目录/解压冒烟 |
 | v0.6.6 | 2026-12-06 | 界面重排：取消左栏标签页，站点列表常驻；顶栏「脚本」进入整页脚本管理（上传/新建/编辑/启停/删除、统计与表格）；复用既有导入/编辑/备份流程；便携包重打为 v0.6.6 并通过目录/解压冒烟 |
 | v0.7.0 | 2026-12-06 | 顶栏「设置」改为「打包」：白名单生成个人便携 zip，含配置/脚本/内核，默认排除登录档案、日志、备份与缓存；配置快照移除本机路径；文档重新定位为多身份为主、脚本为副 |
+| v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`（项目文件与命名空间不变）；单实例互斥体与清单标识同步；打包白名单、包内说明与文档改为新文件名 |

@@ -9,7 +9,7 @@ namespace YouhouApp
 {
     public partial class App : Application
     {
-        private const string MutexName = @"Local\YouhouApp.Launcher";
+        private const string MutexName = @"Local\YouhouApp.Browser";
         private Mutex _mutex;
         private LogService _log;
 

@@ -81,8 +81,8 @@ namespace YouhouApp.Services
             var errors = new List<string>();
             var seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            AddRequiredFile(plan, errors, "Launcher.exe");
-            AddRequiredFile(plan, errors, "Launcher.exe.config");
+            AddRequiredFile(plan, errors, "YouhouBrowser.exe");
+            AddRequiredFile(plan, errors, "YouhouBrowser.exe.config");
             AddRequiredFile(plan, errors, "Newtonsoft.Json.dll");
 
             string kernel = Path.Combine(_paths.ChromiumDir, "chromium.exe");
@@ -436,7 +436,7 @@ namespace YouhouApp.Services
             builder.AppendLine();
             builder.AppendLine("使用方法：");
             builder.AppendLine("1. 将整个文件夹解压到可写目录或 U 盘，不要直接在压缩包内运行。");
-            builder.AppendLine("2. 双击 Launcher.exe。");
+            builder.AppendLine("2. 双击 YouhouBrowser.exe。");
             builder.AppendLine("3. 首次打开站点需要重新登录；本包不包含登录档案。");
             builder.AppendLine();
             builder.AppendLine("系统要求：Windows 10/11，自带 .NET Framework 4.8。");

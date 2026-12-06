@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`，版本升至 1.0.0；打包白名单、单实例标识、测试与文档同步，实战目录已替换 |
 | v0.7.0 | 2026-12-06 | 顶栏「设置」改为「打包」，生成个人便携 zip（含配置/脚本/内核，默认排除登录档案与日志） |
 | v0.6.6 | 2026-12-06 | 界面重排：取消左栏标签页，站点为主界面，顶栏「脚本」进入整页脚本管理（上传/新建/编辑/启停/删除） |
 | v0.6.5 | 2026-12-06 | 产品显示名统一为「优猴浏览器」，覆盖界面、exe 属性、扩展名与文档 |
@@ -22,6 +23,26 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v1.0.0（2026-12-06）
+
+**变更**
+
+- 用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，运行时配置同步为 `YouhouBrowser.exe.config`；
+- 项目文件仍为 `src/Launcher/Launcher.csproj`，根命名空间、目录结构与内部 `YouhouApp` 技术标识保持不变；
+- `app.manifest` 程序集标识改为 `YouhouApp.Browser`，单实例互斥体由 `Local\YouhouApp.Launcher` 改为 `Local\YouhouApp.Browser`；
+- 应用内「打包」白名单与 `README-PACKAGE.txt` 改为 `YouhouBrowser.exe` / `YouhouBrowser.exe.config`；
+- 控制台打包测试夹具与断言、README、DESIGN、PROJECT、PROJECT_STATE 同步新文件名，版本号升至 1.0.0；
+- 实战目录 `D:\mysoft\YouhouApp` 替换为 `YouhouBrowser.exe`，移除旧 `Launcher.exe` 与旧配置，保留 `config.json`、`data/`、`profiles/`、`ext/`、`logs/`。
+
+**验证**
+
+- Release 构建 0 警告 0 错误，产物 `src/Launcher/bin/Release/net48/YouhouBrowser.exe`，FileVersion 1.0.0.0；
+- ConsoleTests 19 组 / 221 项断言全部通过；
+- 实战目录新 exe 启动：窗口标题「优猴浏览器」，日志 v1.0.0，配置加载身份 3 个 / 站点 2 个 / 脚本 4 个，扩展生成并复制 4 个脚本，退出码 0，无残留进程；
+- 部署前后 `config.json` SHA256 均为 `DD6CDAFB...A03F6F`，用户配置与数据未被改动；
+- 部署前回滚备份：`D:\mysoft\YouhouApp-backup-20261206-191905-v0.7.0-pre-v1.0.0`；
+- 新 exe SHA256 `E0B54582...A28692`；目标机解压与真实业务站点重新登录仍待验收。
 
 ### v0.7.0（2026-12-06）
 

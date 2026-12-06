@@ -710,8 +710,8 @@ namespace YouhouConsoleTests
         private static void TestPortablePackage()
         {
             var paths = NewPaths("package");
-            File.WriteAllText(Path.Combine(paths.Root, "Launcher.exe"), "stub");
-            File.WriteAllText(Path.Combine(paths.Root, "Launcher.exe.config"), "stub");
+            File.WriteAllText(Path.Combine(paths.Root, "YouhouBrowser.exe"), "stub");
+            File.WriteAllText(Path.Combine(paths.Root, "YouhouBrowser.exe.config"), "stub");
             File.WriteAllText(Path.Combine(paths.Root, "Newtonsoft.Json.dll"), "stub");
             File.WriteAllText(Path.Combine(paths.Root, "LICENSE.txt"), "license");
             File.WriteAllText(Path.Combine(paths.Root, "README.txt"), "readme");
@@ -761,7 +761,7 @@ namespace YouhouConsoleTests
             Check(plan.SiteCount == 2, "打包清单应统计 2 个站点");
             Check(plan.IdentityCount == 2, "打包清单应统计 2 个身份");
             Check(plan.ScriptCount == 1 && plan.EnabledScriptCount == 1, "打包清单应统计 1 个启用脚本");
-            Check(plan.Files.Any(f => f.EntryPath == "Launcher.exe"), "应包含启动器");
+            Check(plan.Files.Any(f => f.EntryPath == "YouhouBrowser.exe"), "应包含启动器");
             Check(plan.Files.Any(f => f.EntryPath == "chromium/chromium.exe"), "应包含内核");
             Check(plan.Files.Any(f => f.EntryPath == "LICENSES/NOTICE.txt"), "应包含许可目录");
             Check(plan.Files.Any(f => f.EntryPath == "data/scripts/" + script.file), "应包含脚本");
@@ -782,7 +782,7 @@ namespace YouhouConsoleTests
             using (var zip = ZipFile.OpenRead(output))
             {
                 var names = zip.Entries.Select(e => e.FullName).ToList();
-                Check(names.Contains(root + "/Launcher.exe"), "zip 应包含顶层启动器");
+                Check(names.Contains(root + "/YouhouBrowser.exe"), "zip 应包含顶层启动器");
                 Check(names.Contains(root + "/chromium/chromium.exe"), "zip 应包含内核");
                 Check(names.Contains(root + "/data/scripts/" + script.file), "zip 应包含脚本");
                 Check(names.Contains(root + "/config.json"), "zip 应包含配置");
