@@ -37,12 +37,15 @@
 
 **验证**
 
-- Release 构建 0 警告 0 错误，产物 `src/Launcher/bin/Release/net48/YouhouBrowser.exe`，FileVersion 1.0.0.0；
+- Release 构建 0 警告 0 错误，产物 `src/Launcher/bin/Release/net48/YouhouBrowser.exe`，FileVersion 1.0.0.0，ProductVersion `1.0.0+8072e7c...`；
 - ConsoleTests 19 组 / 221 项断言全部通过；
 - 实战目录新 exe 启动：窗口标题「优猴浏览器」，日志 v1.0.0，配置加载身份 3 个 / 站点 2 个 / 脚本 4 个，扩展生成并复制 4 个脚本，退出码 0，无残留进程；
 - 部署前后 `config.json` SHA256 均为 `DD6CDAFB...A03F6F`，用户配置与数据未被改动；
 - 部署前回滚备份：`D:\mysoft\YouhouApp-backup-20261206-191905-v0.7.0-pre-v1.0.0`；
-- 新 exe SHA256 `E0B54582...A28692`；已提交并推送 `ae7b8d6`（`main`）；目标机解压与真实业务站点重新登录仍待验收。
+- 新 exe SHA256 `E429BBED...64BB88`；已提交并推送 `ae7b8d6`（`main`）；
+- 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip，267 个文件（内核 259），494,309,568 字节，SHA256 `17140DB9...AED16`；无 config/profiles/data/ext/logs/debug.log，`unzip -t` 无错误；
+- 正式 zip 解压副本启动：窗口出现，日志 v1.0.0，默认配置与 `ext/manifest.json` 生成，退出码 0，无残留；
+- 目标机解压与真实业务站点重新登录仍待验收。
 
 ### v0.7.0（2026-12-06）
 

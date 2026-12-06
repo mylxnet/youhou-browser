@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist 最新仍为 v0.7.0，v1.0.0 尚未重打正式包；目标机与真实业务站点重新登录验收待做。
+源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip（267 个文件，494,309,568 字节，SHA256 `17140DB9...AED16`），zip 完整性通过，解压副本启动日志 v1.0.0、退出码 0、无残留；目标机与真实业务站点重新登录验收待做。
 
 ## v1.0.0 启动器更名与实战目录更新（2026-12-06）
 
@@ -29,8 +29,9 @@
 - [x] `config.json`、`data/`、`profiles/`、`ext/`、`logs/` 保留，配置哈希不变
 - [x] 实战目录新 exe 冒烟：窗口、日志、版本、退出码与无残留均通过
 - [x] 提交并推送 v1.0.0（`ae7b8d6`，`main`）
+- [x] 产出正式 dist v1.0.0：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip
+- [x] zip 完整性与解压副本启动冒烟
 - [ ] 目标机/U 盘与真实业务站点重新登录验收
-- [ ] 重打 v1.0.0 正式 dist（本次未授权）
 
 **验证记录**
 
@@ -38,14 +39,17 @@
 |---|---|
 | Release 构建 | 0 警告 0 错误；`src/Launcher/bin/Release/net48/YouhouBrowser.exe` |
 | ConsoleTests | 19 组 / 221 项断言通过 |
-| 产物版本 | FileVersion 1.0.0.0，ProductVersion `1.0.0+1ec5a6d...` |
+| 产物版本 | FileVersion 1.0.0.0，ProductVersion `1.0.0+8072e7c...` |
 | 部署前备份 | `D:\mysoft\YouhouApp-backup-20261206-191905-v0.7.0-pre-v1.0.0` |
-| 实战目录部署 | `YouhouBrowser.exe` 175,104 字节，SHA256 `E0B54582...A28692`；`.config` 174 字节 |
+| 实战目录部署 | `YouhouBrowser.exe` 175,104 字节，SHA256 `E429BBED...64BB88`；`.config` 174 字节 |
 | 配置保持 | 部署前后 `config.json` SHA256 均为 `DD6CDAFB...A03F6F` |
 | 目录保持 | `data/`、`profiles/`（2 个站点档案）、`ext/`、`logs/` 保留 |
 | 启动冒烟 | 窗口标题「优猴浏览器」；日志 v1.0.0；配置 3 身份 / 2 站点 / 4 脚本；扩展复制 4 个脚本；退出码 0；无残留进程 |
 | 旧文件 | 已移除 `Launcher.exe` 与 `Launcher.exe.config`，回滚备份保留 |
 | 提交与推送 | `ae7b8d6` 已推送至 `origin/main` |
+| 正式 dist | `dist/YouhouApp-v1.0.0-win64/`：267 个文件（内核 259）；无 config/profiles/data/ext/logs/debug.log；启动器 SHA256 `E429BBED...64BB88` |
+| 正式 zip | `dist/YouhouApp-v1.0.0-win64.zip`：494,309,568 字节，SHA256 `17140DB9...AED16`；`unzip -t` 无错误；274 个条目（267 文件 + 目录） |
+| 解压副本冒烟 | 从 zip 解压启动：窗口出现，日志 v1.0.0，默认配置与 `ext/manifest.json` 生成，退出码 0，无残留 |
 | 未验证 | 目标机/U 盘启动、真实业务站点重新登录、脚本注入 |
 
 ## 前轮：文档重新定位（v0.7.0，2026-12-06）
@@ -261,13 +265,13 @@
 - 身份名在页面换标题后最多约 600ms 内恢复，期间任务栏悬停可能短暂缺少身份名；
 - 便携包只做了启动与打包冒烟，未在包内打开业务站点做完整登录验收；
 - v0.6.1～v0.6.3 已合并提交为 `9d87540`，未推送、未打标签；
-- v1.0.0 已部署到实战目录，正式 dist 仍为 v0.7.0，v1.0.0 尚未重打正式包；
+- v1.0.0 已部署到实战目录，正式 dist v1.0.0 已产出并完成 zip 完整性、解压启动冒烟；
 - `dist/` 下保留旧版本包，尚未清理；
 - 跨机/跨 Windows 用户拷贝时登录态受 DPAPI 绑定限制，需重新登录；个人便携包默认不含 profiles，目标机首次打开站点必须重新登录。
 
 **下一步**
 
-1. 目标机/U 盘验收：用 v1.0.0 实战目录或个人便携包（`YouhouBrowser.exe`）打开业务站点、重新登录并验证脚本注入；
+1. 目标机/U 盘验收：用 v1.0.0 正式 dist 或个人便携包（`YouhouBrowser.exe`）打开业务站点、重新登录并验证脚本注入；
 2. 在 `D:\mysoft\YouhouApp` 用真实账号验收多身份登录、脚本注入与退出收口；
 3. 视反馈进入 M6：完整界面状态机、错误提示、「立即重启内核」与 `.zip` 批量导入。
 
@@ -647,7 +651,7 @@
 5. `.zip` 批量导入未实现，仅支持多选 `.user.js`；
 6. 同档案再次打开在已运行窗口新标签打开，但「已开站点 → 切前台」未做精确窗口聚焦；
 7. 只读目录的报错退出仅代码与单测覆盖，未在真实只读 U 盘验收；
-8. v0.6.1～v0.6.3 已提交（`9d87540`），v0.6.4 已提交（`edd345d`），v0.6.5 已提交（`ca48e13`），v0.6.6 已提交并推送（`cbc0aa6`）；v0.7.0 代码已提交并推送（`a75073d`）、文档已提交并推送（`a7b6c77`），已部署到 `D:\mysoft\YouhouApp` 且本机验收通过；正式 dist v0.7.0 已产出并冒烟，目标机验收未做；v1.0.0 启动器更名已提交并推送（`ae7b8d6`），实战目录已升级为 `YouhouBrowser.exe`，正式 dist 未重打；
+8. v0.6.1～v0.6.3 已提交（`9d87540`），v0.6.4 已提交（`edd345d`），v0.6.5 已提交（`ca48e13`），v0.6.6 已提交并推送（`cbc0aa6`）；v0.7.0 代码已提交并推送（`a75073d`）、文档已提交并推送（`a7b6c77`），已部署到 `D:\mysoft\YouhouApp` 且本机验收通过；正式 dist v0.7.0 已产出并冒烟，目标机验收未做；v1.0.0 启动器更名已提交并推送（`ae7b8d6`），实战目录已升级为 `YouhouBrowser.exe`，正式 dist v1.0.0 已产出并冒烟；
 9. 档案隔离已用探针脚本与本地页验证，真实业务站点的账号登录仍需人工验收；
 10. 目标机 Windows 版本、打印需求、应用名与图标待最终确认（图标为占位版）；
 11. 登录 Cookie 与密码保存受 Windows DPAPI 用户绑定，换机/换用户不通用；密码管理为各档案独立 `Login Data`，无主密码；
@@ -660,7 +664,7 @@
 
 ## 下一步
 
-1. 目标机/U 盘验收：用 v0.7.0 正式 dist 或个人便携包打开业务站点、重新登录并验证脚本注入；
+1. 目标机/U 盘验收：用 v1.0.0 正式 dist 或个人便携包打开业务站点、重新登录并验证脚本注入；
 2. 真实业务站点登录验收：在 `D:\mysoft\YouhouApp` 用真实账号验证多身份登录、脚本注入与退出收口；
 3. M6 完整界面状态机与错误提示；补「立即重启内核」按钮与 `.zip` 批量导入；
 4. 首次打开后自动关闭空白新标签页（可选）。
@@ -680,7 +684,7 @@ dotnet run --project test/ConsoleTests -c Release
 # 查看日志（构建产物目录内）
 type src\Launcher\bin\Release\net48\logs\app-*.log
 
-# 便携包（不入库；正式 dist 最新仍为 v0.7.0；实战目录已升级 v1.0.0；应用内「打包」可生成个人包）
-dir dist\YouhouApp-v0.7.0-win64
-Get-FileHash dist\YouhouApp-v0.7.0-win64.zip -Algorithm SHA256
+# 便携包（不入库；正式 dist 最新为 v1.0.0；应用内「打包」可生成个人包）
+dir dist\YouhouApp-v1.0.0-win64
+Get-FileHash dist\YouhouApp-v1.0.0-win64.zip -Algorithm SHA256
 ```
