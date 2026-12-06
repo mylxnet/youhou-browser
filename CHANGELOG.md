@@ -4,7 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
-| v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158（自带 Widevine），DRM 加密视频可播放；扩展改由调试协议 `Extensions.loadUnpacked` 注入，等待后台就绪后再导航 |
+| v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158（自带 Widevine），DRM 加密视频可播放；扩展改由调试协议 `Extensions.loadUnpacked` 注入，等待后台就绪后再导航；dist v1.0.3 已产出 |
 | v1.0.2 | 2026-12-06 | 换用 Chrome for Testing 161.0.8204.0 内核，支持 H.264/AAC 视频播放；启动时自动为内核补 AppContainer 读取权限 |
 | v1.0.1 | 2026-12-06 | 修复脚本注入兼容性：同步到 `ext/scripts` 前统一套油猴式函数包装，顶层 `return` 脚本不再报语法错误 |
 | v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`，版本升至 1.0.0；打包白名单、单实例标识、测试与文档同步，实战目录已替换 |
@@ -47,14 +47,17 @@
 - 内核能力：便携副本（改名 `chromium.exe`）headful/headless 均能加载注入扩展；Widevine 演示流 `angel-one-widevine` 播放成功（`ks=com.widevine.alpha`，duration 1.2 s，768 px，ok=true）；
 - 端到端：用真实启动器代码路径在“全新档案”和“Chrome 161 档案副本”上分别打开测试站点，页面地址正确、脚本注入 `data-ext=ok`、`window.__yhExt=ok`；副本档案无版本拦截，`Last Version` 自动改写为 158；
 - 沙箱 ACL：沿用 v1.0.2 的 `KernelSecurityService`，实测未授权时出现「Sandbox cannot access executable」，授权后消失；
-- 部署：`D:\mysoft\YouhouApp` 已替换为 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。
+- 部署：`D:\mysoft\YouhouApp` 已替换为 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过；
+- 正式 dist：`dist/YouhouApp-v1.0.3-win64/` 与同名 zip（282 个文件，260,223,618 字节，SHA256 `C2114E3A03ED627F6185192683F6488486EC1ACB3D924577A63D63451A233A56`），无 config/profiles/data/ext/logs，含 `WidevineCdm/LICENSE`；包内 `YouhouBrowser.exe` SHA256 `5B78290813E7836E5240849928A2B84681DD2C8F974933C28565F270E224A29F`，与实战目录一致；副本启动冒烟未做（单实例互斥被运行中的实战实例占用）。
 
 **已知边界**
 
 - Chrome 为 Google 专有二进制，随包再分发需自行评估 Google 条款；Widevine 许可见包内 `chromium\158.0.8127.108\WidevineCdm\LICENSE`；
 - DRM 播放仍依赖站点提供的 license 服务器与网络，随包只解决 CDM 缺失问题；
 - 会话期间本机回环调试端口处于开启状态（随机端口，仅绑定 127.0.0.1），供启动器加载扩展使用；
-- 档案由 161 降到 158：实测副本可沿用、Cookie 保留，`Last Version` 会写回 158；如后续改用更高版本内核，需重新回归注入与 DRM。
+- 档案由 161 降到 158：实测副本可沿用、Cookie 保留，`Last Version` 会写回 158；如后续改用更高版本内核，需重新回归注入与 DRM；
+- 由 161 档案首次改用 158 时，Chrome 会提示一次「发生个人资料错误」：161 的 `Web Data` / `Account Web Data` 为 schema 163（最低兼容 162），158 只支持 161，报错后自动重建，登录 Cookie、书签与密码不受影响；可在切换前把两个库备份移走以避免弹窗；
+- dist 为干净发行包（不含站点/脚本配置与登录档案）；带配置的个人便携包用应用内「打包」生成。
 
 ### v1.0.2（2026-12-06）
 
