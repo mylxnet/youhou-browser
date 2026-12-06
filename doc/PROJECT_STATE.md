@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip（267 个文件，494,309,568 字节，SHA256 `17140DB9...AED16`），zip 完整性通过，解压副本启动日志 v1.0.0、退出码 0、无残留；目标机与真实业务站点重新登录验收待做。
+源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip（267 个文件，494,309,568 字节，SHA256 `17140DB9...AED16`），zip 完整性通过，解压副本启动日志 v1.0.0、退出码 0、无残留。GitHub Release v1.0.0 已创建并上传正式 zip：Release ID `471135377`，资产 ID `840688805`，下载地址 https://github.com/mylxnet/youhou-browser/releases/download/v1.0.0/YouhouApp-v1.0.0-win64.zip；GitHub digest 与本地一致，下载端 HTTP 200、`Content-Length` 494,309,568。目标机与真实业务站点重新登录验收待做。
 
 ## v1.0.0 启动器更名与实战目录更新（2026-12-06）
 
@@ -31,6 +31,7 @@
 - [x] 提交并推送 v1.0.0（`ae7b8d6`，`main`）
 - [x] 产出正式 dist v1.0.0：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip
 - [x] zip 完整性与解压副本启动冒烟
+- [x] 创建 GitHub Release v1.0.0 并上传正式 zip（Release ID `471135377`，资产 ID `840688805`）
 - [ ] 目标机/U 盘与真实业务站点重新登录验收
 
 **验证记录**
@@ -50,6 +51,8 @@
 | 正式 dist | `dist/YouhouApp-v1.0.0-win64/`：267 个文件（内核 259）；无 config/profiles/data/ext/logs/debug.log；启动器 SHA256 `E429BBED...64BB88` |
 | 正式 zip | `dist/YouhouApp-v1.0.0-win64.zip`：494,309,568 字节，SHA256 `17140DB9...AED16`；`unzip -t` 无错误；274 个条目（267 文件 + 目录） |
 | 解压副本冒烟 | 从 zip 解压启动：窗口出现，日志 v1.0.0，默认配置与 `ext/manifest.json` 生成，退出码 0，无残留 |
+| GitHub Release | `v1.0.0` 已创建，非草稿/非预发布；Release ID `471135377`；资产 ID `840688805`；资产大小 494,309,568 |
+| Release 下载校验 | 下载地址 https://github.com/mylxnet/youhou-browser/releases/download/v1.0.0/YouhouApp-v1.0.0-win64.zip；HTTP 200，`Content-Length` 494,309,568，GitHub digest 与本地 SHA256 一致 |
 | 未验证 | 目标机/U 盘启动、真实业务站点重新登录、脚本注入 |
 
 ## 前轮：文档重新定位（v0.7.0，2026-12-06）

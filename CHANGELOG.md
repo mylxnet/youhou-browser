@@ -45,6 +45,7 @@
 - 新 exe SHA256 `E429BBED...64BB88`；已提交并推送 `ae7b8d6`（`main`）；
 - 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip，267 个文件（内核 259），494,309,568 字节，SHA256 `17140DB9...AED16`；无 config/profiles/data/ext/logs/debug.log，`unzip -t` 无错误；
 - 正式 zip 解压副本启动：窗口出现，日志 v1.0.0，默认配置与 `ext/manifest.json` 生成，退出码 0，无残留；
+- GitHub Release v1.0.0 已创建并上传正式 zip：Release ID `471135377`，资产 ID `840688805`，下载地址 https://github.com/mylxnet/youhou-browser/releases/download/v1.0.0/YouhouApp-v1.0.0-win64.zip；GitHub digest 与本地 SHA256 一致，下载端 HTTP 200、`Content-Length` 494,309,568；
 - 目标机解压与真实业务站点重新登录仍待验收。
 
 ### v0.7.0（2026-12-06）
