@@ -15,10 +15,8 @@ namespace YouhouApp.Services
         {
             get
             {
-                lock (_lock)
-                {
-                    return _running.Values.Any(IsAlive);
-                }
+                var entries = CopyEntries();
+                return entries.Any(pair => IsAlive(pair.Value));
             }
         }
 
@@ -33,17 +31,22 @@ namespace YouhouApp.Services
 
         public bool IsAnyRunning(Func<string, bool> match)
         {
-            lock (_lock)
-            {
-                return _running.Any(pair => IsAlive(pair.Value) && match(pair.Key));
-            }
+            var entries = CopyEntries();
+            return entries.Any(pair => IsAlive(pair.Value) && match(pair.Key));
         }
 
         public List<KeyValuePair<string, Process>> Snapshot()
         {
+            var entries = CopyEntries();
+            return entries.Where(pair => IsAlive(pair.Value)).ToList();
+        }
+
+        // HasExited 可能同步触发 Exited 回调并改写 _running，须先拷贝再判断存活
+        private List<KeyValuePair<string, Process>> CopyEntries()
+        {
             lock (_lock)
             {
-                return _running.Where(pair => IsAlive(pair.Value)).ToList();
+                return _running.ToList();
             }
         }
 
