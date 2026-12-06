@@ -7,6 +7,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using YouhouApp.Models;
 using YouhouApp.Services;
 using YouhouApp.ViewModels;
@@ -33,6 +34,12 @@ namespace YouhouApp
         private bool _loadingIdentities;
         private string _selectedSiteId;
 
+        private static readonly Brush NavActiveBackground = new SolidColorBrush(Color.FromRgb(0xEC, 0xFD, 0xF5));
+        private static readonly Brush NavActiveBorder = new SolidColorBrush(Color.FromRgb(0x0F, 0x76, 0x6E));
+        private static readonly Brush NavIdleBackground = new SolidColorBrush(Colors.White);
+        private static readonly Brush NavIdleBorder = new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB));
+        private static readonly Brush NavIdleForeground = new SolidColorBrush(Color.FromRgb(0x37, 0x41, 0x51));
+
         public MainWindow(AppPaths paths, LogService log)
         {
             InitializeComponent();
@@ -57,8 +64,6 @@ namespace YouhouApp
             RefreshSiteList(null);
             RefreshScriptList(null);
 
-            TabScripts.Checked += (sender, args) => ShowScripts();
-            TabSites.Checked += (sender, args) => ShowSites();
             ShowSites();
 
             _log.Info("配置已加载：身份 " + _config.identities.Count + " 个，站点 " +
@@ -226,20 +231,34 @@ namespace YouhouApp
             }
         }
 
+        private void ShowScripts_Click(object sender, RoutedEventArgs e)
+        {
+            ShowScripts();
+        }
+
+        private void BackToSites_Click(object sender, RoutedEventArgs e)
+        {
+            ShowSites();
+        }
+
         private void ShowScripts()
         {
-            ScriptsPanel.Visibility = Visibility.Visible;
-            SitesPanel.Visibility = Visibility.Collapsed;
-            ScriptActions.Visibility = Visibility.Visible;
-            SiteActions.Visibility = Visibility.Collapsed;
+            SitesRoot.Visibility = Visibility.Collapsed;
+            ScriptsPage.Visibility = Visibility.Visible;
+            OpenScriptsButton.Background = NavActiveBackground;
+            OpenScriptsButton.BorderBrush = NavActiveBorder;
+            OpenScriptsButton.Foreground = NavActiveBorder;
         }
 
         private void ShowSites()
         {
-            ScriptsPanel.Visibility = Visibility.Collapsed;
+            ScriptsPage.Visibility = Visibility.Collapsed;
+            SitesRoot.Visibility = Visibility.Visible;
             SitesPanel.Visibility = Visibility.Visible;
-            ScriptActions.Visibility = Visibility.Collapsed;
             SiteActions.Visibility = Visibility.Visible;
+            OpenScriptsButton.Background = NavIdleBackground;
+            OpenScriptsButton.BorderBrush = NavIdleBorder;
+            OpenScriptsButton.Foreground = NavIdleForeground;
         }
 
         private void AddSite_Click(object sender, RoutedEventArgs e)
@@ -422,7 +441,9 @@ namespace YouhouApp
                     Name = s.name,
                     Version = s.version,
                     Enabled = s.enabled,
-                    EnabledText = s.enabled ? "启用" : "禁用",
+                    EnabledText = s.enabled ? "启用" : "已禁用",
+                    MatchesText = (s.matches == null ? 0 : s.matches.Count) + " 条",
+                    ImportedText = FormatImportedAt(s.importedAt),
                     Summary = "v" + s.version + " · " + (s.matches == null ? 0 : s.matches.Count) +
                               " 条匹配 · " + s.file
                 })
@@ -433,6 +454,11 @@ namespace YouhouApp
             bool hasScripts = rows.Count > 0;
             ScriptList.Visibility = hasScripts ? Visibility.Visible : Visibility.Collapsed;
             ScriptEmptyPanel.Visibility = hasScripts ? Visibility.Collapsed : Visibility.Visible;
+
+            int enabledCount = rows.Count(r => r.Enabled);
+            ScriptCountText.Text = rows.Count.ToString();
+            ScriptSummaryText.Text = "共 " + rows.Count + " 个 · " + enabledCount + " 启用";
+            ScriptFootText.Text = "启用 " + enabledCount + " · 已禁用 " + (rows.Count - enabledCount);
 
             if (!string.IsNullOrEmpty(selectFile))
             {
@@ -445,6 +471,16 @@ namespace YouhouApp
             }
 
             UpdateScriptButtons();
+        }
+
+        private static string FormatImportedAt(string raw)
+        {
+            if (string.IsNullOrEmpty(raw))
+            {
+                return "—";
+            }
+            var text = raw.Length > 16 ? raw.Substring(0, 16) : raw;
+            return text.Replace('T', ' ');
         }
 
         private void UpdateScriptButtons()

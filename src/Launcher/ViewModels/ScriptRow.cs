@@ -7,6 +7,8 @@ namespace YouhouApp.ViewModels
         public string Version { get; set; }
         public bool Enabled { get; set; }
         public string EnabledText { get; set; }
+        public string MatchesText { get; set; }
+        public string ImportedText { get; set; }
         public string Summary { get; set; }
     }
 }

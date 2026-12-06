@@ -12,26 +12,23 @@
         Icon="Assets/app.ico">
 
     <Window.Resources>
-        <Style x:Key="TabRadio" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#6B7280" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Cursor" Value="Hand" />
+        <Style x:Key="ScriptPageItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="16,9" />
+            <Setter Property="Focusable" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent"
-                                BorderThickness="0,0,0,2" Padding="2,0,2,0">
-                            <ContentPresenter VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}" />
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="#F3F4F6"
+                                BorderThickness="0,0,0,1" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#374151" />
+                                <Setter TargetName="Bd" Property="Background" Value="#F9FAFB" />
                             </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#0F766E" />
-                                <Setter Property="Foreground" Value="#0F766E" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#ECFDF5" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -91,6 +88,17 @@
                     <ComboBox x:Name="IdentityCombo" Width="120" DisplayMemberPath="name"
                               SelectedValuePath="id" VerticalContentAlignment="Center"
                               SelectionChanged="IdentityCombo_SelectionChanged" />
+                    <Button x:Name="OpenScriptsButton" Click="ShowScripts_Click" Margin="8,0,0,0"
+                            Style="{StaticResource FlatButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="脚本" VerticalAlignment="Center" />
+                            <Border Background="#F3F4F6" CornerRadius="8" Padding="6,0"
+                                    Margin="6,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="ScriptCountText" Text="0" FontSize="10.5"
+                                           Foreground="#6B7280" />
+                            </Border>
+                        </StackPanel>
+                    </Button>
                     <Button Content="管理" Click="ManageIdentities_Click" Margin="8,0,0,0"
                             Style="{StaticResource FlatButton}" />
                     <Button Content="设置" Margin="8,0,0,0" Style="{StaticResource FlatButton}"
@@ -99,8 +107,9 @@
             </Grid>
         </Border>
 
-        <!-- 主区 -->
+        <!-- 主区：站点视图 -->
         <Grid Grid.Row="1">
+            <Grid x:Name="SitesRoot">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="*" />
@@ -115,13 +124,11 @@
                         <RowDefinition Height="52" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="16,0,16,0"
-                                VerticalAlignment="Bottom">
-                        <RadioButton x:Name="TabSites" Content="站点" IsChecked="True"
-                                     Style="{StaticResource TabRadio}" Margin="0,0,18,0" />
-                        <RadioButton x:Name="TabScripts" Content="脚本"
-                                     Style="{StaticResource TabRadio}" />
-                    </StackPanel>
+                    <Border Grid.Row="0" BorderBrush="#F3F4F6" BorderThickness="0,0,0,1"
+                            Padding="16,0">
+                        <TextBlock Text="站点" FontSize="12.5" FontWeight="SemiBold"
+                                   Foreground="#374151" VerticalAlignment="Center" />
+                    </Border>
 
                     <Grid Grid.Row="1">
                         <Grid x:Name="SitesPanel" Visibility="Collapsed">
@@ -165,74 +172,6 @@
                             </StackPanel>
                         </Grid>
 
-                        <Grid x:Name="ScriptsPanel">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-
-                            <Grid Grid.Row="0" Margin="12,8,12,2">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="NewScriptButton" Content="新建脚本"
-                                            Click="NewScript_Click"
-                                            Style="{StaticResource PrimaryButton}" />
-                                    <Button x:Name="EditScriptButton" Content="编辑"
-                                            Click="EditScript_Click"
-                                            Style="{StaticResource FlatButton}" Width="52"
-                                            Margin="8,0,0,0" IsEnabled="False" />
-                                </StackPanel>
-                                <TextBlock Text="双击可编辑" FontSize="10.5" Foreground="#9CA3AF"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
-                            </Grid>
-
-                            <ListBox x:Name="ScriptList" Grid.Row="1" Background="Transparent"
-                                     BorderThickness="0"
-                                     Margin="8,4,8,0" ItemContainerStyle="{StaticResource SiteItem}"
-                                     SelectionChanged="ScriptList_SelectionChanged"
-                                     MouseDoubleClick="ScriptList_MouseDoubleClick"
-                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Name}" Foreground="#374151"
-                                                           FontWeight="SemiBold"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Summary}" Foreground="#9CA3AF"
-                                                           FontSize="11" Margin="0,2,0,0"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                            <Border x:Name="Badge" Grid.Column="1" Background="#ECFDF5"
-                                                    CornerRadius="4" Padding="6,1" VerticalAlignment="Center"
-                                                    Margin="8,0,0,0">
-                                                <TextBlock x:Name="BadgeText" Text="{Binding EnabledText}"
-                                                           FontSize="10.5" Foreground="#0F766E" />
-                                            </Border>
-                                        </Grid>
-                                        <DataTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Enabled}" Value="False">
-                                                <Setter TargetName="Badge" Property="Background" Value="#F3F4F6" />
-                                                <Setter TargetName="BadgeText" Property="Foreground" Value="#9CA3AF" />
-                                            </DataTrigger>
-                                        </DataTemplate.Triggers>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-
-                            <StackPanel x:Name="ScriptEmptyPanel" Grid.Row="1"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Center" Margin="20,0">
-                                <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
-                                           Foreground="#374151" HorizontalAlignment="Center" />
-                                <TextBlock Text="导入的 .user.js 会出现在这里，按导入顺序注入"
-                                           FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
-                                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="210" />
-                            </StackPanel>
-                        </Grid>
                     </Grid>
 
                     <Border Grid.Row="2" BorderBrush="#F3F4F6" BorderThickness="0,1,0,0" Padding="12,9">
@@ -251,21 +190,6 @@
                                 <Button x:Name="OpenSiteButton" Content="打开" Click="OpenSite_Click"
                                         Style="{StaticResource PrimaryButton}" Width="64"
                                         HorizontalAlignment="Right" IsEnabled="False" />
-                            </Grid>
-
-                            <Grid x:Name="ScriptActions">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="导入脚本" Click="ImportScripts_Click"
-                                            Style="{StaticResource FlatButton}" />
-                                    <Button x:Name="ToggleScriptButton" Content="禁用"
-                                            Click="ToggleScript_Click"
-                                            Style="{StaticResource FlatButton}" Width="64"
-                                            Margin="8,0,0,0" IsEnabled="False" />
-                                    <Button x:Name="DeleteScriptButton" Content="删除"
-                                            Click="DeleteScript_Click"
-                                            Style="{StaticResource FlatButton}" Width="52"
-                                            Margin="8,0,0,0" IsEnabled="False" />
-                                </StackPanel>
                             </Grid>
                         </Grid>
                     </Border>
@@ -386,6 +310,169 @@
                         </ListBox>
                     </Grid>
                 </Border>
+            </Grid>
+            </Grid>
+
+            <!-- 脚本管理页 -->
+            <Grid x:Name="ScriptsPage" Visibility="Collapsed" Background="#F3F4F6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E5E7EB"
+                        BorderThickness="0,0,0,1" Padding="16,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BackToSitesButton" Content="‹ 返回站点"
+                                Click="BackToSites_Click" Style="{StaticResource FlatButton}"
+                                Padding="10,5" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                    VerticalAlignment="Center" Margin="16,0,0,0">
+                            <TextBlock Text="脚本管理" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="#111827" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ScriptSummaryText" Text="共 0 个 · 0 启用"
+                                       Foreground="#6B7280" FontSize="11.5"
+                                       VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="按站点匹配注入 · 改动即时生效"
+                                   Foreground="#9CA3AF" FontSize="11.5"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="1" Background="#FFFFFF" CornerRadius="8"
+                        BorderBrush="#E5E7EB" BorderThickness="1" Margin="16,12,16,0"
+                        Padding="12,10">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="上传脚本" Click="ImportScripts_Click"
+                                    Style="{StaticResource PrimaryButton}" />
+                            <Button x:Name="NewScriptButton" Content="新建脚本"
+                                    Click="NewScript_Click" Style="{StaticResource FlatButton}"
+                                    Margin="8,0,0,0" />
+                            <Rectangle Width="1" Height="20" Fill="#E5E7EB" Margin="12,0" />
+                            <Button x:Name="EditScriptButton" Content="编辑" Click="EditScript_Click"
+                                    Style="{StaticResource FlatButton}" Width="56"
+                                    IsEnabled="False" />
+                            <Button x:Name="ToggleScriptButton" Content="禁用"
+                                    Click="ToggleScript_Click" Style="{StaticResource FlatButton}"
+                                    Width="68" Margin="8,0,0,0" IsEnabled="False" />
+                            <Button x:Name="DeleteScriptButton" Content="删除"
+                                    Click="DeleteScript_Click" Style="{StaticResource FlatButton}"
+                                    Width="56" Margin="8,0,0,0" IsEnabled="False" />
+                        </StackPanel>
+                        <TextBlock Text="双击行可编辑 · 启用后按顺序注入" Foreground="#9CA3AF"
+                                   FontSize="11" HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Background="#FFFFFF" CornerRadius="8"
+                        BorderBrush="#E5E7EB" BorderThickness="1" Margin="16,12,16,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="36" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1"
+                                Background="#F9FAFB">
+                            <Grid Margin="16,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="88" />
+                                    <ColumnDefinition Width="88" />
+                                    <ColumnDefinition Width="96" />
+                                    <ColumnDefinition Width="120" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="名称" Foreground="#6B7280" FontSize="11.5"
+                                           VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="版本" Foreground="#6B7280"
+                                           FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="匹配" Foreground="#6B7280"
+                                           FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="3" Text="状态" Foreground="#6B7280"
+                                           FontSize="11.5" VerticalAlignment="Center"
+                                           HorizontalAlignment="Center" />
+                                <TextBlock Grid.Column="4" Text="导入时间" Foreground="#6B7280"
+                                           FontSize="11.5" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <ListBox x:Name="ScriptList" Grid.Row="1" Background="Transparent"
+                                 BorderThickness="0" ItemContainerStyle="{StaticResource ScriptPageItem}"
+                                 SelectionChanged="ScriptList_SelectionChanged"
+                                 MouseDoubleClick="ScriptList_MouseDoubleClick"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="88" />
+                                            <ColumnDefinition Width="88" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="120" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" Foreground="#111827"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding File}" Foreground="#9CA3AF"
+                                                       FontSize="11" Margin="0,2,0,0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Version}"
+                                                   Foreground="#374151" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding MatchesText}"
+                                                   Foreground="#6B7280" VerticalAlignment="Center" />
+                                        <Border x:Name="Badge" Grid.Column="3" Background="#ECFDF5"
+                                                CornerRadius="4" Padding="6,1"
+                                                VerticalAlignment="Center"
+                                                HorizontalAlignment="Center">
+                                            <TextBlock x:Name="BadgeText" Text="{Binding EnabledText}"
+                                                       FontSize="10.5" Foreground="#0F766E" />
+                                        </Border>
+                                        <TextBlock Grid.Column="4" Text="{Binding ImportedText}"
+                                                   Foreground="#9CA3AF" FontSize="11.5"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Enabled}" Value="False">
+                                            <Setter TargetName="Badge" Property="Background" Value="#F3F4F6" />
+                                            <Setter TargetName="BadgeText" Property="Foreground" Value="#9CA3AF" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <StackPanel x:Name="ScriptEmptyPanel" Grid.Row="1"
+                                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Margin="20,0">
+                            <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="#374151" HorizontalAlignment="Center" />
+                            <TextBlock Text="上传 .user.js 或新建脚本&#10;启用后按站点匹配顺序注入"
+                                       FontSize="11.5" Foreground="#9CA3AF" Margin="0,6,0,0"
+                                       TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="3" Margin="16,10,16,12">
+                    <TextBlock x:Name="ScriptFootText" Text="启用 0 · 已禁用 0"
+                               Foreground="#6B7280" FontSize="11.5" VerticalAlignment="Center" />
+                    <TextBlock Text="数据保存在 data\scripts · 删除会移入 data\backup\scripts"
+                               Foreground="#9CA3AF" FontSize="11.5"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
             </Grid>
         </Grid>
 

@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>优猴浏览器 · 站点为主 + 脚本管理 Demo</title>
+<style>
+  :root{
+    --bg:#eef0f4;
+    --panel:#ffffff;
+    --line:#e4e5e9;
+    --text:#222327;
+    --muted:#8a8d94;
+    --accent:#2f6fed;
+    --accent-hover:#2a63d4;
+    --accent-weak:#eef3ff;
+    --ok:#1f9d61;
+    --ok-weak:#ecfdf5;
+    --warn:#b26a00;
+    --warn-weak:#fdf3e6;
+    --err:#c0392b;
+    --err-weak:#fbeceb;
+    --code-bg:#fbfcfd;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  .hidden{display:none !important}
+  body{
+    background:var(--bg);
+    font-family:"Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:13px;color:var(--text);
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
+  button{font-family:inherit}
+  .btn{
+    height:30px;padding:0 13px;border:1px solid var(--line);background:#fff;
+    border-radius:6px;font-size:13px;color:var(--text);cursor:pointer;
+    white-space:nowrap;
+  }
+  .btn:hover{background:#f7f8fa}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-hover)}
+  .btn.danger{color:var(--err)}
+  .btn.danger:hover{background:var(--err-weak);border-color:#e6b2ac}
+  .btn:disabled{opacity:.42;cursor:default;background:#fff}
+  .btn.primary:disabled{background:var(--accent);opacity:.42}
+
+  .app{
+    position:relative;
+    width:1000px;height:640px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    display:flex;flex-direction:column;
+    box-shadow:0 12px 40px rgba(0,0,0,.10);
+  }
+  header.appbar{
+    height:52px;flex:none;display:flex;align-items:center;
+    padding:0 16px;border-bottom:1px solid var(--line);
+  }
+  .brand{font-size:14px;font-weight:600;letter-spacing:.3px}
+  .ver{margin-left:8px;color:var(--muted);font-size:12px}
+  .appbar .right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .identity{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  .idsel{
+    height:30px;border:1px solid var(--line);border-radius:6px;background:#fff;
+    font-size:13px;color:var(--text);padding:0 8px;cursor:pointer;
+  }
+  .btn-scripts{position:relative}
+  .btn-scripts.active{background:var(--accent-weak);border-color:#c9d8ff;color:var(--accent)}
+  .btn-scripts .count{
+    display:inline-block;margin-left:6px;min-width:18px;height:18px;line-height:18px;
+    border-radius:9px;background:var(--accent-weak);color:var(--accent);
+    font-size:11px;text-align:center;padding:0 5px;
+  }
+
+  main{flex:1;display:flex;min-height:0}
+  aside{
+    width:268px;flex:none;border-right:1px solid var(--line);
+    display:flex;flex-direction:column;min-height:0;background:#fcfcfd;
+  }
+  .aside-head{
+    height:46px;flex:none;display:flex;align-items:center;
+    padding:0 12px;color:var(--muted);font-size:12px;letter-spacing:.2px;
+  }
+  .aside-head .plus{
+    margin-left:auto;width:26px;height:26px;border:1px solid var(--line);
+    background:#fff;border-radius:6px;color:#5b616b;font-size:16px;line-height:1;cursor:pointer;
+  }
+  .aside-head .plus:hover{border-color:#c9ccd2;color:var(--accent)}
+  .site-list{flex:1;overflow:auto;padding:2px 8px 10px}
+  .site{
+    padding:10px 10px;border-radius:7px;cursor:pointer;
+    display:flex;gap:9px;align-items:flex-start;
+  }
+  .site:hover{background:#f4f5f8}
+  .site.active{background:var(--accent-weak)}
+  .site .dot{width:7px;height:7px;border-radius:50%;flex:none;margin-top:5px;background:#cfd2d8}
+  .site .dot.on{background:var(--ok)}
+  .site .txt{min-width:0;flex:1;display:block}
+  .site .n{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .site .u{display:block;font-size:11px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .site .idtag{
+    display:inline-block;margin-top:4px;padding:1px 6px;border-radius:4px;
+    background:#f1f2f4;color:#55585e;font-size:10.5px;
+  }
+  .aside-foot{
+    flex:none;border-top:1px solid var(--line);padding:9px 12px;
+    color:var(--muted);font-size:12px;
+  }
+
+  section{flex:1;display:flex;flex-direction:column;min-width:0}
+  .site-head{
+    flex:none;padding:16px 20px 12px;border-bottom:1px solid var(--line);
+    display:flex;align-items:flex-start;gap:14px;
+  }
+  .sh-main{min-width:0;flex:1}
+  .sh-main h2{font-size:17px;font-weight:600;letter-spacing:.2px}
+  .sh-main .url{
+    margin-top:6px;font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;
+    color:#4b5563;background:#f7f8fa;border:1px solid #eceef1;border-radius:5px;
+    padding:4px 8px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .sh-actions{display:flex;gap:8px;flex:none;padding-top:2px}
+  .meta{
+    flex:none;display:flex;flex-wrap:wrap;gap:6px 20px;padding:9px 20px;
+    border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;background:#fcfcfd;
+  }
+  .meta b{color:var(--text);font-weight:500}
+  .site-body{flex:1;overflow:auto;padding:16px 20px 18px;display:flex;flex-direction:column;gap:14px}
+  .card{border:1px solid var(--line);border-radius:8px;background:#fff}
+  .card-head{
+    display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid #f0f1f4;
+  }
+  .card-head .t{font-size:12.5px;font-weight:600}
+  .card-head .s{color:var(--muted);font-size:11.5px}
+  .card-head .link{
+    margin-left:auto;border:0;background:transparent;color:var(--accent);
+    font-size:12px;cursor:pointer;padding:2px 4px;border-radius:4px;
+  }
+  .card-head .link:hover{background:var(--accent-weak)}
+  .inj{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #f5f6f8}
+  .inj:last-child{border-bottom:none}
+  .inj .dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:none}
+  .inj .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .inj .vv{color:var(--muted);font-size:11.5px;font-family:Consolas,monospace;flex:none}
+  .inj .mm{
+    flex:none;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    color:var(--muted);font-size:11px;font-family:Consolas,monospace;
+  }
+  .empty{padding:16px 14px;color:var(--muted);font-size:12px}
+  .log{
+    font-family:Consolas,"Cascadia Mono",monospace;font-size:11.5px;color:#5b616b;
+    padding:9px 14px 11px;line-height:1.75;background:#fbfcfd;border-radius:0 0 8px 8px;
+    white-space:pre-wrap;
+  }
+  .log .tim{color:#9aa0a8;margin-right:8px}
+
+  .backdrop{
+    position:absolute;inset:0;background:rgba(22,26,34,.28);
+    display:flex;align-items:center;justify-content:center;z-index:20;
+  }
+  .backdrop.hidden{display:none}
+  .page-head{
+    flex:none;display:flex;align-items:center;gap:10px;
+    padding:12px 20px;border-bottom:1px solid var(--line);background:#fff;
+  }
+  .page-head .back{height:28px;padding:0 10px;color:#4b5563}
+  .page-head .ptitle{font-size:15px;font-weight:600;letter-spacing:.2px}
+  .page-head .psum{margin-left:auto;color:var(--muted);font-size:12px}
+  .page-head .phint{color:var(--muted);font-size:11.5px}
+  .win{
+    position:relative;width:1080px;height:680px;max-width:calc(100% - 40px);max-height:calc(100% - 40px);
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(18,22,30,.28);
+  }
+  .win header{
+    height:52px;flex:none;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line);
+  }
+  .divider{width:1px;height:16px;background:var(--line);margin:0 10px}
+  .page{color:var(--muted);font-size:12.5px}
+  .demo{
+    margin-left:8px;padding:2px 7px;border-radius:4px;background:var(--accent-weak);
+    color:var(--accent);font-size:10.5px;font-weight:600;letter-spacing:.4px;
+  }
+  .win header .right{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px}
+  .close{
+    width:28px;height:28px;border:0;background:transparent;border-radius:6px;
+    color:#8a8d94;font-size:18px;line-height:1;cursor:pointer;
+  }
+  .close:hover{background:#f3f4f6;color:#374151}
+
+  .toolbar{
+    flex:none;display:flex;align-items:center;gap:8px;
+    padding:11px 16px;border-bottom:1px solid var(--line);background:#fcfcfd;
+  }
+  .toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  .toolbar .hint{margin-left:auto;color:var(--muted);font-size:11.5px}
+
+  .table-wrap{flex:1;overflow:auto;min-height:0}
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  thead th{
+    position:sticky;top:0;z-index:1;background:#fbfcfd;border-bottom:1px solid var(--line);
+    text-align:left;font-weight:500;font-size:11.5px;color:var(--muted);
+    padding:9px 14px;letter-spacing:.2px;
+  }
+  tbody td{
+    padding:10px 14px;border-bottom:1px solid #f3f4f6;vertical-align:middle;
+    font-size:12.5px;
+  }
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#fafbfc}
+  tbody tr.sel{background:var(--accent-weak)}
+  tbody tr.sel:hover{background:#e7efff}
+  td.name{min-width:0}
+  td.name .n{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  td.name .f{
+    display:block;margin-top:2px;color:var(--muted);font-size:11px;
+    font-family:Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  td.ver{font-family:Consolas,monospace;color:#4b5563;width:86px}
+  td.mt{color:var(--muted);width:90px}
+  td.st{width:100px}
+  td.tm{color:var(--muted);width:130px}
+  .pill{
+    display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;line-height:1.4;
+  }
+  .pill.on{background:var(--ok-weak);color:var(--ok)}
+  .pill.off{background:#f1f2f4;color:#777b82}
+  .pill.wait{background:var(--warn-weak);color:var(--warn)}
+  .table-empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:12.5px}
+
+  .win-foot{
+    flex:none;border-top:1px solid var(--line);background:#fcfcfd;
+    display:flex;align-items:center;gap:18px;padding:8px 16px;
+    color:var(--muted);font-size:11.5px;
+  }
+  .win-foot .path{font-family:Consolas,monospace}
+
+  .editor{width:980px;height:620px}
+  .ed-body{flex:1;display:flex;min-height:0}
+  .ed-code{flex:1;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+  .ed-code .ct{
+    flex:none;display:flex;align-items:center;gap:10px;padding:9px 14px;
+    border-bottom:1px solid var(--line);color:var(--muted);font-size:11.5px;background:#fcfcfd;
+  }
+  .ed-code .ct .sp{margin-left:auto}
+  .code-area{flex:1;display:flex;min-height:0;background:var(--code-bg)}
+  .gutter{
+    flex:none;width:46px;padding:12px 8px 12px 0;text-align:right;
+    font-family:Consolas,"Cascadia Mono",monospace;font-size:12px;line-height:20px;
+    color:#b3b8c0;background:#f7f8fa;border-right:1px solid #eef0f3;overflow:hidden;
+    white-space:pre;user-select:none;
+  }
+  #code{
+    flex:1;border:0;outline:none;resize:none;background:transparent;
+    padding:12px 14px;font-family:Consolas,"Cascadia Mono",monospace;
+    font-size:12px;line-height:20px;color:#222327;tab-size:2;
+  }
+  .ed-side{
+    width:268px;flex:none;display:flex;flex-direction:column;min-height:0;background:#fcfcfd;
+  }
+  .ed-side .sh{padding:12px 14px 0;color:var(--muted);font-size:11.5px;letter-spacing:.2px}
+  .ed-side .st{display:flex;align-items:center;gap:7px;padding:8px 14px 12px;font-size:12px}
+  .ed-side .st .dot{width:7px;height:7px;border-radius:50%;background:#c9ccd2;flex:none}
+  .ed-side .st.ok .dot{background:var(--ok)}
+  .ed-side .st.ok{color:var(--ok)}
+  .ed-side .st.err .dot{background:var(--err)}
+  .ed-side .st.err{color:var(--err)}
+  .kv{display:flex;gap:10px;padding:7px 14px;border-top:1px solid #f1f2f4;font-size:12px}
+  .kv .k{flex:none;width:64px;color:var(--muted)}
+  .kv .v{flex:1;min-width:0;overflow-wrap:anywhere;font-family:Consolas,monospace;font-size:11.5px}
+  .ed-side .note{
+    margin:10px 14px;padding:9px 10px;border-radius:6px;background:#fff;border:1px solid var(--line);
+    color:var(--muted);font-size:11.5px;line-height:1.6;
+  }
+  .ed-foot{flex:none;display:flex;align-items:center;gap:8px;padding:11px 16px;border-top:1px solid var(--line);background:#fcfcfd}
+  .ed-foot .msg{margin-right:auto;color:var(--err);font-size:12px}
+  .ed-foot .msg.ok{color:var(--ok)}
+
+  .toast{
+    position:absolute;left:50%;bottom:26px;transform:translate(-50%,14px);
+    background:#23262d;color:#fff;font-size:12.5px;padding:9px 16px;border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.22);opacity:0;pointer-events:none;
+    transition:opacity .16s ease,transform .16s ease;z-index:50;max-width:80%;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.err{background:#a33328}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="appbar">
+    <span class="brand">优猴浏览器</span>
+    <span class="ver">v0.6.5</span>
+    <div class="right">
+      <div class="identity">
+        <span>身份</span>
+        <select class="idsel" id="identitySel">
+          <option>管理员</option>
+          <option>填报员</option>
+          <option>默认</option>
+        </select>
+      </div>
+      <button class="btn btn-scripts" id="openScripts">脚本<span class="count" id="scriptCount">4</span></button>
+      <button class="btn" title="身份管理">管理</button>
+    </div>
+  </header>
+
+  <main id="mainArea">
+    <aside id="siteAside">
+      <div class="aside-head">
+        <span>站点</span>
+        <button class="plus" id="addSite" title="添加站点">+</button>
+      </div>
+      <div class="site-list" id="siteList"></div>
+      <div class="aside-foot">每个站点按绑定的身份保存独立档案</div>
+    </aside>
+
+    <section id="siteView">
+      <div class="site-head">
+        <div class="sh-main">
+          <h2 id="siteName">干部培训考试</h2>
+          <div class="url" id="siteUrl">http://gwypx.gsdj.gov.cn/gradeExamInfo.do</div>
+        </div>
+        <div class="sh-actions">
+          <button class="btn primary" id="openSite">打开站点</button>
+          <button class="btn" id="editSite">编辑</button>
+          <button class="btn danger" id="delSite">删除</button>
+        </div>
+      </div>
+      <div class="meta">
+        <span>绑定身份 <b id="siteIdentity">管理员</b></span>
+        <span>档案 <b id="siteProfile">profiles/s1/i1</b></span>
+        <span>状态 <b id="siteState">已就绪</b></span>
+        <span>内核 <b>Chromium 161</b></span>
+      </div>
+      <div class="site-body">
+        <div class="card">
+          <div class="card-head">
+            <span class="t">注入脚本</span>
+            <span class="s">启用脚本按 @match 自动匹配，不与此站点绑定</span>
+            <button class="link" id="manageFromSite">管理脚本</button>
+          </div>
+          <div id="matchedList"></div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="t">运行日志</span>
+            <span class="s">最近 3 条</span>
+          </div>
+          <div class="log" id="siteLog"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section id="scriptsView" class="hidden">
+    <div class="page-head">
+      <button class="btn back" id="backToSites">‹ 返回站点</button>
+      <span class="ptitle">脚本管理</span>
+      <span class="demo">DEMO</span>
+      <span class="psum" id="scriptSummary">共 4 个 · 3 启用</span>
+      <span class="phint">双击脚本可编辑；浏览器运行中的改动下次打开站点生效</span>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn primary" id="uploadBtn">上传脚本</button>
+      <button class="btn" id="newBtn">新建脚本</button>
+      <span class="sep"></span>
+      <button class="btn" id="editBtn" disabled>编辑</button>
+      <button class="btn" id="toggleBtn" disabled>禁用</button>
+      <button class="btn danger" id="deleteBtn" disabled>删除</button>
+    </div>
+      <input type="file" id="fileInput" accept=".user.js" multiple hidden>
+
+      <div class="table-wrap">
+        <table>
+          <colgroup>
+            <col>
+            <col style="width:86px">
+            <col style="width:90px">
+            <col style="width:100px">
+            <col style="width:130px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th>名称</th><th>版本</th><th>匹配</th><th>状态</th><th>更新时间</th>
+            </tr>
+          </thead>
+          <tbody id="scriptRows"></tbody>
+        </table>
+        <div class="table-empty hidden" id="tableEmpty">还没有脚本，点「上传脚本」或「新建脚本」开始。</div>
+      </div>
+
+      <div class="win-foot">
+        <span class="path">data/scripts</span>
+        <span id="footEnabled">启用 3</span>
+        <span id="footDisabled">已禁用 1</span>
+        <span id="footWait">待生效 0</span>
+        <span style="margin-left:auto">删除会移入 data/backup/scripts</span>
+      </div>
+  </section>
+
+  <div class="backdrop hidden" id="editorLayer">
+    <div class="win editor">
+      <header>
+        <span class="brand">优猴浏览器</span>
+        <span class="divider"></span>
+        <span class="page" id="editorTitle">编辑脚本</span>
+        <span class="demo">DEMO</span>
+        <div class="right">
+          <span>UTF-8 无 BOM</span>
+          <button class="close" id="closeEditor" title="取消">×</button>
+        </div>
+      </header>
+      <div class="ed-body">
+        <div class="ed-code">
+          <div class="ct">
+            <span id="edFile">s_9f3a12bc.user.js</span>
+            <span class="sp" id="edStat">12 行 · 0.4 KB</span>
+          </div>
+          <div class="code-area">
+            <div class="gutter" id="gutter"></div>
+            <textarea id="code" spellcheck="false"></textarea>
+          </div>
+        </div>
+        <div class="ed-side">
+          <div class="sh">解析预览</div>
+          <div class="st" id="edState"><span class="dot"></span><span id="edStateText">等待输入</span></div>
+          <div class="kv"><span class="k">名称</span><span class="v" id="pvName">-</span></div>
+          <div class="kv"><span class="k">版本</span><span class="v" id="pvVer">-</span></div>
+          <div class="kv"><span class="k">匹配</span><span class="v" id="pvMatch">-</span></div>
+          <div class="kv"><span class="k">运行时机</span><span class="v" id="pvRun">-</span></div>
+          <div class="kv"><span class="k">权限</span><span class="v" id="pvGrant">-</span></div>
+          <div class="kv"><span class="k">文件名</span><span class="v" id="pvFile">-</span></div>
+          <div class="note">保存时沿用校验、备份与同名冲突流程；编辑保留原有启用状态与顺序。</div>
+        </div>
+      </div>
+      <div class="ed-foot">
+        <span class="msg" id="edMsg"></span>
+        <button class="btn" id="cancelEditor">取消</button>
+        <button class="btn primary" id="saveEditor">保存并返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var sites = [
+    { id: 's1', name: '干部培训考试', url: 'http://gwypx.gsdj.gov.cn/gradeExamInfo.do', identity: '管理员', profile: 'profiles/s1/i1', state: '已就绪', running: true },
+    { id: 's2', name: '集体台账', url: 'http://10.20.30.41:8088/ledger/', identity: '填报员', profile: 'profiles/s2/i2', state: '未打开', running: false },
+    { id: 's3', name: '内网材料报送', url: 'http://10.20.30.12/report/', identity: '默认', profile: 'profiles/s3/i3', state: '未打开', running: false }
+  ];
+
+  var scripts = [
+    { id: 1, name: 'gkexam 自动答题', version: '0.8.1', enabled: true, updated: '今天 09:12', file: 's_9f3a12bc.user.js', matchText: 'gwypx.gsdj.gov.cn', wait: false,
+      matchLines: ['http://gwypx.gsdj.gov.cn/gradeExamInfo.do*', 'https://gwypx.gsdj.gov.cn/gradeExamInfo.do*'] },
+    { id: 2, name: '界面导入测试', version: '1.2.3', enabled: false, updated: '昨天 16:40', file: 's_b7e62e9b.user.js', matchText: 'example.local/*', wait: false,
+      matchLines: ['http://example.local/*'] },
+    { id: 3, name: '台账导出助手', version: '2.0.0', enabled: true, updated: '12-04 11:05', file: 's_139b4058.user.js', matchText: '10.20.30.41:8088/*', wait: true,
+      matchLines: ['http://10.20.30.41:8088/ledger/*', 'http://10.20.30.41:8088/export/*', 'http://10.20.30.41:8088/print/*'] },
+    { id: 4, name: '打印排版修复', version: '0.3.2', enabled: true, updated: '12-02 08:20', file: 's_c41d90aa.user.js', matchText: '10.20.30.12/report/*', wait: false,
+      matchLines: ['http://10.20.30.12/report/*'] }
+  ];
+
+  var selectedSite = 's1';
+  var selectedScript = null;
+  var editingId = null;
+  var nextId = 5;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function toast(msg, isErr) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function () { t.className = 'toast'; }, 2400);
+  }
+
+  function renderSites() {
+    var box = $('siteList');
+    box.innerHTML = sites.map(function (s) {
+      return '<div class="site' + (s.id === selectedSite ? ' active' : '') + '" data-site="' + s.id + '">' +
+        '<span class="dot' + (s.running ? ' on' : '') + '"></span>' +
+        '<span class="txt"><span class="n">' + esc(s.name) + '</span>' +
+        '<span class="u">' + esc(s.url) + '</span>' +
+        '<span class="idtag">' + esc(s.identity) + '</span></span></div>';
+    }).join('');
+  }
+
+  function site() {
+    return sites.filter(function (s) { return s.id === selectedSite; })[0];
+  }
+
+  function hostOf(line) {
+    return line.replace(/^https?:\/\//i, '').replace(/^\*\./, '').split('/')[0];
+  }
+
+  function matchedFor(s) {
+    return scripts.filter(function (x) {
+      if (!x.enabled) return false;
+      return (x.matchLines || []).some(function (line) {
+        var host = hostOf(line).replace(/\*/g, '');
+        return host && s.url.indexOf(host) >= 0;
+      });
+    });
+  }
+
+  function renderSitePanel() {
+    var s = site();
+    $('siteName').textContent = s.name;
+    $('siteUrl').textContent = s.url;
+    $('siteIdentity').textContent = s.identity;
+    $('siteProfile').textContent = s.profile;
+    $('siteState').textContent = s.state;
+    $('openSite').textContent = s.running ? '切到窗口' : '打开站点';
+
+    var matched = matchedFor(s);
+    var box = $('matchedList');
+    if (!matched.length) {
+      box.innerHTML = '<div class="empty">该站点暂无命中的启用脚本。脚本按 @match 自动匹配，可在「脚本」页统一管理。</div>';
+    } else {
+      box.innerHTML = matched.map(function (x) {
+        return '<div class="inj"><span class="dot"></span>' +
+          '<span class="nm">' + esc(x.name) + '</span>' +
+          '<span class="vv">v' + esc(x.version) + '</span>' +
+          '<span class="mm">' + esc(x.matchText) + '</span></div>';
+      }).join('');
+    }
+
+    var lines = s.running
+      ? [['09:12', '扩展已生成：3 个启用脚本'],
+         ['09:12', '打开站点：' + s.url],
+         ['09:12', '档案：' + s.profile]]
+      : [['08:40', '启动器启动 v0.6.5'],
+         ['08:40', '扩展已生成：3 个启用脚本'],
+         ['08:40', '站点未运行']];
+    $('siteLog').innerHTML = lines.map(function (l) {
+      return '<span class="tim">' + l[0] + '</span>' + esc(l[1]);
+    }).join('\n');
+  }
+
+  function renderScripts() {
+    var rows = $('scriptRows');
+    rows.innerHTML = scripts.map(function (x) {
+      var pill = x.enabled
+        ? (x.wait ? '<span class="pill wait">待生效</span>' : '<span class="pill on">启用</span>')
+        : '<span class="pill off">已禁用</span>';
+      return '<tr data-script="' + x.id + '"' + (selectedScript === x.id ? ' class="sel"' : '') + '>' +
+        '<td class="name"><span class="n">' + esc(x.name) + '</span><span class="f">' + esc(x.file) + '</span></td>' +
+        '<td class="ver">' + esc(x.version) + '</td>' +
+        '<td class="mt">' + (x.matchLines || []).length + ' 条</td>' +
+        '<td class="st">' + pill + '</td>' +
+        '<td class="tm">' + esc(x.updated) + '</td>' +
+        '</tr>';
+    }).join('');
+
+    var has = scripts.length > 0;
+    $('tableEmpty').classList.toggle('hidden', has);
+    $('scriptRows').classList.toggle('hidden', !has);
+
+    var on = scripts.filter(function (x) { return x.enabled; }).length;
+    var off = scripts.length - on;
+    var wait = scripts.filter(function (x) { return x.enabled && x.wait; }).length;
+    $('scriptSummary').textContent = '共 ' + scripts.length + ' 个 · ' + on + ' 启用';
+    $('scriptCount').textContent = scripts.length;
+    $('footEnabled').textContent = '启用 ' + on;
+    $('footDisabled').textContent = '已禁用 ' + off;
+    $('footWait').textContent = '待生效 ' + wait;
+
+    syncToolbar();
+    renderSitePanel();
+  }
+
+  function syncToolbar() {
+    var cur = scripts.filter(function (x) { return x.id === selectedScript; })[0];
+    $('editBtn').disabled = !cur;
+    $('deleteBtn').disabled = !cur;
+    $('toggleBtn').disabled = !cur;
+    $('toggleBtn').textContent = cur && cur.enabled ? '禁用' : '启用';
+  }
+
+  function selectScript(id) {
+    selectedScript = id;
+    var rows = $('scriptRows').children;
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.toggle('sel', Number(rows[i].getAttribute('data-script')) === id);
+    }
+    syncToolbar();
+  }
+
+  function openScripts() {
+    $('mainArea').classList.add('hidden');
+    $('scriptsView').classList.remove('hidden');
+    $('openScripts').classList.add('active');
+  }
+
+  function closeScripts() {
+    $('scriptsView').classList.add('hidden');
+    $('mainArea').classList.remove('hidden');
+    $('openScripts').classList.remove('active');
+  }
+
+  /* ---------- editor ---------- */
+
+  var TEMPLATE =
+    '// ==UserScript==\n' +
+    '// @name         新建脚本\n' +
+    '// @namespace    local.youhou\n' +
+    '// @version      1.0.0\n' +
+    '// @match        http://example.local/*\n' +
+    '// @grant        none\n' +
+    '// ==/UserScript==\n' +
+    '\n' +
+    "(function () {\n" +
+    "  'use strict';\n" +
+    "  console.log('hello from userscript');\n" +
+    '})();\n';
+
+  function sourceOf(x) {
+    var lines = (x.matchLines && x.matchLines.length ? x.matchLines : [x.matchText]);
+    return '// ==UserScript==\n' +
+      '// @name         ' + x.name + '\n' +
+      '// @namespace    local.youhou\n' +
+      '// @version      ' + x.version + '\n' +
+      lines.map(function (m) { return '// @match        ' + m + '\n'; }).join('') +
+      '// @grant        none\n' +
+      '// ==/UserScript==\n\n' +
+      "(function () {\n  'use strict';\n  // demo source\n})();\n";
+  }
+
+  function matchesOf(text) {
+    var out = [];
+    var re = /\/\/\s*@match\s+(\S+)/g;
+    var m;
+    while ((m = re.exec(text))) out.push(m[1]);
+    return out;
+  }
+
+  function parse(text) {
+    function one(re) {
+      var m = text.match(re);
+      return m ? m[1].trim() : '';
+    }
+    var matches = (text.match(/\/\/\s*@match\s+\S+/g) || []).length;
+    var run = one(/\/\/\s*@run-at\s+(\S+)/);
+    var grant = one(/\/\/\s*@grant\s+(\S+)/);
+    return {
+      name: one(/\/\/\s*@name\s+(.+)/),
+      version: one(/\/\/\s*@version\s+(\S+)/),
+      matches: matches,
+      run: run || 'document-end（默认）',
+      grant: grant || '未声明',
+      valid: !!one(/\/\/\s*@name\s+(.+)/) && matches > 0
+    };
+  }
+
+  function updatePreview() {
+    var text = $('code').value;
+    var p = parse(text);
+    $('pvName').textContent = p.name || '-';
+    $('pvVer').textContent = p.version || '-';
+    $('pvMatch').textContent = p.matches ? p.matches + ' 条' : '-';
+    $('pvRun').textContent = p.run;
+    $('pvGrant').textContent = p.grant;
+    $('pvFile').textContent = editingId ? (scripts.filter(function (x) { return x.id === editingId; })[0] || {}).file : '保存后按内容哈希命名';
+
+    var lines = text.split('\n').length;
+    var kb = (new Blob([text]).size / 1024).toFixed(1);
+    $('edStat').textContent = lines + ' 行 · ' + kb + ' KB';
+    var g = '';
+    for (var i = 1; i <= lines; i++) g += i + '\n';
+    $('gutter').textContent = g;
+    $('gutter').scrollTop = $('code').scrollTop;
+
+    var st = $('edState');
+    var msg = $('edMsg');
+    if (p.valid) {
+      st.className = 'st ok';
+      $('edStateText').textContent = '校验通过';
+      msg.textContent = '';
+      msg.className = 'msg';
+      $('saveEditor').disabled = false;
+    } else {
+      st.className = 'st err';
+      $('edStateText').textContent = p.name ? '缺少 @match' : '缺少 @name';
+      msg.textContent = '脚本头部不完整，补齐后才能保存';
+      msg.className = 'msg';
+      $('saveEditor').disabled = true;
+    }
+    return p;
+  }
+
+  function openEditor(id) {
+    editingId = id;
+    var x = id ? scripts.filter(function (s) { return s.id === id; })[0] : null;
+    $('editorTitle').textContent = id ? '编辑脚本' : '新建脚本';
+    $('edFile').textContent = x ? x.file : '保存后自动命名';
+    $('code').value = x ? sourceOf(x) : TEMPLATE;
+    $('saveEditor').disabled = false;
+    $('editorLayer').classList.remove('hidden');
+    updatePreview();
+    $('code').focus();
+  }
+
+  function closeEditor() {
+    $('editorLayer').classList.add('hidden');
+    editingId = null;
+  }
+
+  function saveEditor() {
+    var p = updatePreview();
+    if (!p.valid) return;
+    if (editingId) {
+      var x = scripts.filter(function (s) { return s.id === editingId; })[0];
+      var mlines = matchesOf($('code').value);
+      x.name = p.name;
+      x.version = p.version;
+      x.matchLines = mlines;
+      x.matchText = mlines[0] || '';
+      x.updated = '刚刚';
+      toast('已保存「' + p.name + '」，下次打开站点生效');
+    } else {
+      var newId = nextId++;
+      var nlines = matchesOf($('code').value);
+      scripts.unshift({
+        id: newId,
+        name: p.name,
+        version: p.version,
+        enabled: true,
+        updated: '刚刚',
+        file: 's_demo' + String(newId).padStart(4, '0') + '.user.js',
+        matchText: nlines[0] || '',
+        matchLines: nlines,
+        wait: true
+      });
+      toast('已新建「' + p.name + '」，下次打开站点生效');
+    }
+    closeEditor();
+    renderScripts();
+  }
+
+  /* ---------- actions ---------- */
+
+  function toggleSelected() {
+    var x = scripts.filter(function (s) { return s.id === selectedScript; })[0];
+    if (!x) return;
+    x.enabled = !x.enabled;
+    x.wait = x.enabled;
+    x.updated = '刚刚';
+    toast((x.enabled ? '已启用「' : '已禁用「') + x.name + '」，下次打开站点生效');
+    renderScripts();
+  }
+
+  function deleteSelected() {
+    var x = scripts.filter(function (s) { return s.id === selectedScript; })[0];
+    if (!x) return;
+    scripts = scripts.filter(function (s) { return s.id !== x.id; });
+    selectedScript = null;
+    toast('已删除「' + x.name + '」，文件移入 data/backup/scripts');
+    renderScripts();
+  }
+
+  function bind() {
+    $('siteList').addEventListener('click', function (e) {
+      var row = e.target.closest('.site');
+      if (!row) return;
+      selectedSite = row.getAttribute('data-site');
+      renderSites();
+      renderSitePanel();
+    });
+
+    $('openScripts').addEventListener('click', function () {
+      if ($('scriptsView').classList.contains('hidden')) openScripts();
+      else closeScripts();
+    });
+    $('manageFromSite').addEventListener('click', openScripts);
+    $('backToSites').addEventListener('click', closeScripts);
+
+    $('scriptRows').addEventListener('click', function (e) {
+      var tr = e.target.closest('tr');
+      if (!tr) return;
+      selectScript(Number(tr.getAttribute('data-script')));
+    });
+    $('scriptRows').addEventListener('dblclick', function (e) {
+      var tr = e.target.closest('tr');
+      if (!tr) return;
+      selectScript(Number(tr.getAttribute('data-script')));
+      openEditor(selectedScript);
+    });
+
+    $('editBtn').addEventListener('click', function () { if (selectedScript) openEditor(selectedScript); });
+    $('newBtn').addEventListener('click', function () { openEditor(null); });
+    $('toggleBtn').addEventListener('click', toggleSelected);
+    $('deleteBtn').addEventListener('click', deleteSelected);
+
+    $('uploadBtn').addEventListener('click', function () { $('fileInput').click(); });
+    $('fileInput').addEventListener('change', function () {
+      var files = Array.prototype.slice.call(this.files || []);
+      if (!files.length) return;
+      files.forEach(function (f) {
+        var base = f.name.replace(/\.user\.js$/i, '');
+        var nid = nextId++;
+        scripts.unshift({
+          id: nid,
+          name: base,
+          version: '1.0.0',
+          enabled: true,
+          updated: '刚刚',
+          file: 's_demo' + String(nid).padStart(4, '0') + '.user.js',
+          matchText: 'example.local/*',
+          matchLines: ['http://example.local/*'],
+          wait: true
+        });
+      });
+      this.value = '';
+      toast('已导入 ' + files.length + ' 个脚本，下次打开站点生效');
+      renderScripts();
+    });
+
+    $('openSite').addEventListener('click', function () {
+      var s = site();
+      s.running = true;
+      s.state = '已就绪';
+      renderSites();
+      renderSitePanel();
+      toast('正在打开「' + s.name + '」（原型模拟）');
+    });
+    $('addSite').addEventListener('click', function () { toast('打开「添加站点」对话框（原型模拟）'); });
+    $('editSite').addEventListener('click', function () { toast('打开「编辑站点」对话框（原型模拟）'); });
+    $('delSite').addEventListener('click', function () { toast('删除站点前会先关闭其浏览器（原型模拟）'); });
+    $('identitySel').addEventListener('change', function () { toast('默认身份改为「' + this.value + '」（原型模拟）'); });
+
+    $('closeEditor').addEventListener('click', closeEditor);
+    $('cancelEditor').addEventListener('click', closeEditor);
+    $('editorLayer').addEventListener('click', function (e) {
+      if (e.target === $('editorLayer')) closeEditor();
+    });
+    $('saveEditor').addEventListener('click', saveEditor);
+    $('code').addEventListener('input', updatePreview);
+    $('code').addEventListener('scroll', function () { $('gutter').scrollTop = this.scrollTop; });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (!$('editorLayer').classList.contains('hidden')) closeEditor();
+        else if (!$('scriptsView').classList.contains('hidden')) closeScripts();
+      }
+    });
+  }
+
+  renderSites();
+  renderSitePanel();
+  renderScripts();
+  bind();
+
+  if (location.hash === '#scripts') openScripts();
+  if (location.hash === '#editor') { openScripts(); openEditor(1); }
+})();
+</script>
+</body>
+</html>

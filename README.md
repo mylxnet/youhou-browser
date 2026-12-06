@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.6.5-0F766E)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.6-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 [![Stage](https://img.shields.io/badge/Stage-M8%20%E8%84%9A%E6%9C%AC%E7%BC%96%E8%BE%91%E5%99%A8-B45309)](doc/PROJECT_STATE.md)
 
@@ -22,7 +22,7 @@
 - 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
 - 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M8 版本（v0.6.5）**：产品显示名统一为「优猴浏览器」。脚本页内置编辑器，可新建或编辑 `.user.js`，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。v0.6.5 便携目录与 zip 已重打，并通过目录包与解压副本冒烟。启动默认进入「站点」页，浏览器窗口标题追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。
+> 当前为 **M8 版本（v0.6.6）**：界面改为「站点为主」，主窗口打开即见站点列表；顶栏「脚本」入口进入整页脚本管理，可上传、新建、编辑、启用/禁用和删除，改动即时汇总。脚本页内置编辑器，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。v0.6.6 便携目录与 zip 已重打，并通过目录包与解压副本冒烟。
 
 ### 🎯 核心特性
 
@@ -35,6 +35,7 @@
 | 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 已完成 |
 | 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
 | 脚本编辑 | 内置编辑器新建/编辑，行号、实时解析预览、Ctrl+S；保存沿用校验/备份/冲突流程 | 已完成 |
+| 脚本管理 | 顶栏「脚本」进入整页管理，上传/新建/编辑/启停/删除集中操作，站点列表常驻主界面 | 已完成 |
 | 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
 | 扩展生成 | 启动时及无内核运行时打开站点前，把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
 | 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
@@ -44,11 +45,11 @@
 
 ### 📸 界面
 
-| 脚本页 | 已禁用 | 站点页 | 身份管理 |
+| 脚本管理页 | 已禁用 | 站点页 | 身份管理 |
 |---|---|---|---|
-| ![脚本页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
+| ![脚本管理页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
-*M4：启动时日志显示扩展生成结果；截图演示「界面导入测试 v1.2.3」启用与禁用*
+*界面重排后：站点列表常驻主界面；顶栏「脚本」进入整页管理，启停后统计即时更新*
 
 | 脚本编辑器 |
 |---|
@@ -72,12 +73,12 @@
 
 **用户（部署即用）**
 
-解压 `YouhouApp-v0.6.5-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+解压 `YouhouApp-v0.6.6-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
 
 包内目录：
 
 ```text
-YouhouApp-v0.6.5-win64/
+YouhouApp-v0.6.6-win64/
 ├─ Launcher.exe              启动器
 ├─ Launcher.exe.config
 ├─ Newtonsoft.Json.dll
@@ -152,7 +153,7 @@ youhou/
 └─ README.md
 ```
 
-脚本页另有两处新增：导入按钮与同名冲突对话框 `ScriptConflictWindow.xaml`。
+脚本管理页另有两处新增：上传按钮与同名冲突对话框 `ScriptConflictWindow.xaml`。
 
 ### 🖱️ 常用操作
 
@@ -161,9 +162,9 @@ youhou/
 | 打开数据目录 | 主界面右侧「打开数据目录」 |
 | 查看运行日志 | 主界面「运行日志」，或「打开日志目录」 |
 | 添加/编辑站点 | 左侧「站点」→「添加站点/编辑」；同一网址可建多个入口 |
-| 导入脚本 | 左侧「脚本」→「导入脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
-| 新建/编辑脚本 | 左侧「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
-| 启停脚本 | 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
+| 导入脚本 | 顶栏「脚本」→「上传脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
+| 新建/编辑脚本 | 顶栏「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
+| 启停脚本 | 顶栏「脚本」→ 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
 | 管理身份 | 顶栏「管理」，或切换顶栏「身份」下拉作为默认身份 |
 | 再次打开启动器 | 直接双击，会唤起已运行的窗口 |
 | 构建最新版本 | `dotnet build src/Launcher/Launcher.csproj -c Release` |
@@ -193,7 +194,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.5)** — the product display name is now unified as "优猴浏览器" (Youhou Browser); the Scripts tab has a built-in editor for creating or editing full `.user.js` files with live validation, backups and conflict handling; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.5 portable package and zip were rebuilt and smoke-tested from both the directory and an extracted copy. Each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.6)** — the main window is now site-first; a top-bar **Scripts** button opens a full-page manager for uploading, creating, editing, enabling/disabling and deleting scripts, with live counts. The built-in editor validates and backs up `.user.js` files on save; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.6 portable directory and zip were rebuilt and smoke-tested from both the directory and an extracted copy. Each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
 
 ### Tech Stack
 
