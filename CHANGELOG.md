@@ -28,6 +28,7 @@
 - 产品显示名由「优猴桌面版」统一改为「优猴浏览器」；
 - 主窗口标题、界面品牌、退出确认、错误提示、`AssemblyTitle`/`Product` 全部同步；
 - 注入扩展名改为「优猴浏览器脚本注入」，manifest 描述同步更新；
+- 项目改为 MIT 开源许可，新增根目录 `LICENSE`，便携包内附 `LICENSE.txt`；
 - README、设计/技术/状态文档、HTML 原型同步改名；程序集名、命名空间、目录结构与 `YouhouApp` 技术标识保持不变。
 
 **验证**
@@ -36,7 +37,7 @@
 - ConsoleTests：18 组 / 182 项断言全部通过；
 - WPF UI Automation：窗口标题与 exe ProductName 均为「优猴浏览器」，退出码 0；
 - 生成的扩展 manifest：`name` 为「优猴浏览器脚本注入」，描述同步；
-- 便携包重打为 `dist/YouhouApp-v0.6.5-win64/` 与 zip（481,747,117 字节，SHA256 `AF3C42F0...1A80AC`），目录包与解压副本启动冒烟均通过。
+- 便携包重打为 `dist/YouhouApp-v0.6.5-win64/` 与 zip（481,747,973 字节，SHA256 `2F7CAE50...0CB9FB`），目录包与解压副本启动冒烟均通过。
 
 ### v0.6.4（2026-12-06）
 

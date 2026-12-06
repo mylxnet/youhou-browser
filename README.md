@@ -6,6 +6,7 @@
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
 [![Version](https://img.shields.io/badge/Version-v0.6.5-0F766E)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 [![Stage](https://img.shields.io/badge/Stage-M8%20%E8%84%9A%E6%9C%AC%E7%BC%96%E8%BE%91%E5%99%A8-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
@@ -184,7 +185,7 @@ youhou/
 
 ### 📄 许可证
 
-本项目暂未开源，仅限内部使用；后续随发布确定许可方式。随包分发的 Chromium 为 BSD 许可，包内已附对应修订版许可证全文；第三方组件许可见 `LICENSES/`。
+本项目采用 [MIT 许可证](LICENSE) 开源，可自由使用、修改与分发，需保留版权与许可声明。随包分发的 Chromium 为 BSD 许可，包内已附对应修订版许可证全文；第三方组件许可见 `LICENSES/`。
 
 ---
 
@@ -211,4 +212,4 @@ All data stays inside the program folder, which makes the whole directory USB-po
 
 ### License
 
-Internal use only for now; the bundled Chromium remains BSD-licensed.
+Released under the [MIT License](LICENSE). The bundled Chromium remains BSD-licensed.
