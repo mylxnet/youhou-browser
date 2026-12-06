@@ -1,10 +1,29 @@
 # 项目状态与交接
 
-> 版本：v1.0.0（多身份为主 + 内置打包 + 启动器更名） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v1.0.1（脚本注入兼容修复；最新发布包 v1.0.0） · 作者：by Mr lin · 更新：2026-12-06
 
 ## 当前阶段
 
-源码、文档与测试已到 v1.0.0：用户可见可执行文件由 `Launcher.exe` 更名为 `YouhouBrowser.exe`，项目文件、命名空间与数据目录保持不变；应用内打包白名单、包内说明、单实例互斥体、测试与文档同步更新。Release 构建 0 警告 0 错误，FileVersion 1.0.0.0，ConsoleTests 19 组 / 221 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换为 `YouhouBrowser.exe` 并移除旧启动器；`config.json` SHA256 保持 `DD6CDAFB...A03F6F`，`data/`、`profiles/`、`ext/`、`logs/` 保留。新 exe 启动窗口标题「优猴浏览器」、日志 v1.0.0、配置 3 身份 / 2 站点 / 4 脚本、扩展复制 4 个脚本、退出码 0、无残留进程。** 正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip（267 个文件，494,309,568 字节，SHA256 `17140DB9...AED16`），zip 完整性通过，解压副本启动日志 v1.0.0、退出码 0、无残留。GitHub Release v1.0.0 已创建并上传正式 zip：Release ID `471135377`，资产 ID `840688805`，下载地址 https://github.com/mylxnet/youhou-browser/releases/download/v1.0.0/YouhouApp-v1.0.0-win64.zip；GitHub digest 与本地一致，下载端 HTTP 200、`Content-Length` 494,309,568。目标机与真实业务站点重新登录验收待做。
+源码与测试已到 v1.0.1：真实业务站点反馈「脚本在本地 Edge + 油猴可用，在内置内核报错」，定位为「自动登录培训网」脚本含顶层 `return`——油猴以函数包裹执行所以合法，直接作为 content script 注入则报 `SyntaxError: Illegal return statement` 且整段不执行。修复方式为 `ScriptLibraryService.Sync` 写入 `ext/scripts` 前统一套 `(function () { ... })();` 包装（与油猴一致），版本号升至 1.0.1。Release 构建 0 警告 0 错误，ConsoleTests 19 组 / 223 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已部署 1.0.1：`ext/scripts` 三个脚本均为包装形式，`node vm` 经典脚本编译全部通过，`config.json`、`data/`、`profiles/`、`logs/` 未改动。** 正式 dist/tag/Release 仍停留在 v1.0.0（Release ID `471135377`），是否重打 v1.0.1 发布待定。目标机与真实业务站点重新登录验收待做。
+
+## v1.0.1 脚本注入兼容修复（2026-12-06）
+
+**目标**：让与油猴兼容的脚本（含顶层 `return`、顶层变量声明等）在内置内核中行为与 Edge + 油猴一致。
+
+**变更**
+
+1. `ScriptLibraryService`：同步前把脚本包装为 `(function () {\n ... \n})();\n`，剥离源文件 UTF-8 BOM，无 BOM 写入；重复同步按包装后内容比对；
+2. `ConsoleTests`：更新 `TestScriptSync` 期望值为包装形式，新增顶层 `return` 脚本同步断言；
+3. `Launcher.csproj` / `app.manifest`：版本 1.0.1 / 1.0.1.0；
+4. README、CHANGELOG、PROJECT_STATE 同步。
+
+**完成清单**
+
+- [x] 包装实现与测试更新
+- [x] Release 构建 0 警告 0 错误，ConsoleTests 19 组 / 223 项断言通过
+- [x] 部署实战目录并验证 `ext/scripts` 包装与语法通过
+- [ ] 提交/推送、dist/tag/Release（待授权）
+- [ ] 目标机/U 盘与真实业务站点重新登录验收
 
 ## v1.0.0 启动器更名与实战目录更新（2026-12-06）
 

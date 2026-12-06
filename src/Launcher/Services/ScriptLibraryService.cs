@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using YouhouApp.Models;
 
 namespace YouhouApp.Services
@@ -18,6 +19,9 @@ namespace YouhouApp.Services
 
     public sealed class ScriptLibraryService
     {
+        private static readonly byte[] WrapperPrefix = Encoding.UTF8.GetBytes("(function () {\n");
+        private static readonly byte[] WrapperSuffix = Encoding.UTF8.GetBytes("\n})();\n");
+
         public ScriptSyncResult Sync(AppPaths paths, AppConfig config)
         {
             var result = new ScriptSyncResult { Warnings = new List<string>() };
@@ -43,9 +47,10 @@ namespace YouhouApp.Services
 
                     desired.Add(entry.file);
                     string dest = Path.Combine(paths.ExtScriptsDir, entry.file);
-                    if (!File.Exists(dest) || !SameContent(source, dest))
+                    byte[] wrapped = Wrap(File.ReadAllBytes(source));
+                    if (!File.Exists(dest) || !SameContent(wrapped, dest))
                     {
-                        CopyAtomic(source, dest);
+                        CopyAtomic(wrapped, dest);
                         result.Copied++;
                     }
                 }
@@ -70,20 +75,29 @@ namespace YouhouApp.Services
             return result;
         }
 
-        private static bool SameContent(string left, string right)
+        // 油猴以函数包裹方式执行脚本，顶层 return 才合法；直接注入会被语法拒绝。
+        private static byte[] Wrap(byte[] source)
         {
-            var a = new FileInfo(left);
-            var b = new FileInfo(right);
-            if (a.Length != b.Length)
+            int start = source.Length >= 3 && source[0] == 0xEF && source[1] == 0xBB && source[2] == 0xBF ? 3 : 0;
+            int bodyLength = source.Length - start;
+            var result = new byte[WrapperPrefix.Length + bodyLength + WrapperSuffix.Length];
+            Buffer.BlockCopy(WrapperPrefix, 0, result, 0, WrapperPrefix.Length);
+            Buffer.BlockCopy(source, start, result, WrapperPrefix.Length, bodyLength);
+            Buffer.BlockCopy(WrapperSuffix, 0, result, WrapperPrefix.Length + bodyLength, WrapperSuffix.Length);
+            return result;
+        }
+
+        private static bool SameContent(byte[] expected, string path)
+        {
+            if (new FileInfo(path).Length != expected.Length)
             {
                 return false;
             }
 
-            byte[] leftBytes = File.ReadAllBytes(left);
-            byte[] rightBytes = File.ReadAllBytes(right);
-            for (int i = 0; i < leftBytes.Length; i++)
+            byte[] actual = File.ReadAllBytes(path);
+            for (int i = 0; i < expected.Length; i++)
             {
-                if (leftBytes[i] != rightBytes[i])
+                if (expected[i] != actual[i])
                 {
                     return false;
                 }
@@ -91,10 +105,10 @@ namespace YouhouApp.Services
             return true;
         }
 
-        private static void CopyAtomic(string source, string dest)
+        private static void CopyAtomic(byte[] content, string dest)
         {
             string temp = dest + ".tmp";
-            File.Copy(source, temp, true);
+            File.WriteAllBytes(temp, content);
             if (File.Exists(dest))
             {
                 File.Replace(temp, dest, null);

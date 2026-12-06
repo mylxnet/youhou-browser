@@ -629,8 +629,17 @@ namespace YouhouConsoleTests
             File.WriteAllBytes(Path.Combine(paths.ScriptsDir, "s_11111111.user.js"), Encoding.UTF8.GetBytes("// changed"));
             var changed = service.Sync(paths, config);
             Check(changed.Copied == 1, "内容变化应重新复制");
-            Check(File.ReadAllText(Path.Combine(paths.ExtScriptsDir, "s_11111111.user.js")) == "// changed",
-                "ext 中内容应更新");
+            Check(File.ReadAllText(Path.Combine(paths.ExtScriptsDir, "s_11111111.user.js")) == "(function () {\n// changed\n})();\n",
+                "ext 中内容应更新为函数包裹形式");
+
+            AddScript(paths, config, "顶层返回", "document-idle", 6, true, "s_55555555.user.js");
+            File.WriteAllBytes(Path.Combine(paths.ScriptsDir, "s_55555555.user.js"),
+                Encoding.UTF8.GetBytes("if (true) {\n  return;\n}\n"));
+            var wrapped = service.Sync(paths, config);
+            Check(wrapped.Ok && wrapped.Copied == 1, "含顶层 return 的脚本应可同步");
+            string wrappedText = File.ReadAllText(Path.Combine(paths.ExtScriptsDir, "s_55555555.user.js"));
+            Check(wrappedText.StartsWith("(function () {\n") && wrappedText.TrimEnd().EndsWith("})();"),
+                "顶层 return 应被包裹进函数");
 
             AddScript(paths, config, "缺失", "document-idle", 5, true, "s_44444444.user.js", false);
             var missing = service.Sync(paths, config);

@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v1.0.0-0F766E)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.0.1-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 [![Stage](https://img.shields.io/badge/Stage-M9%20%E5%A4%9A%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
@@ -22,7 +22,7 @@
 - **脚本是可选增强**：需要时再导入油猴脚本，按 `@match` 自动注入；支持编辑、启停和备份，不导入脚本不影响多身份使用；
 - **离线可用**：不依赖扩展商店、油猴或外网服务。
 
-> 当前为 **v1.0.0**：可执行文件更名为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。
+> 当前源码为 **v1.0.1**：修复脚本注入兼容性（同步前统一套油猴式函数包装，顶层 `return` 脚本不再报错）；可执行文件为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。最新发布包仍为 v1.0.0。
 
 ### 🎯 核心特性
 
@@ -209,7 +209,7 @@ A portable Windows browser for multi-account work: open the same site in several
 - Browser window titles append the identity name, making parallel accounts easy to tell apart.
 - The program is a green directory: no installer, no admin rights, no data outside the program folder, and it can run from a USB drive.
 - Userscripts are an optional enhancement: import Tampermonkey-style `.user.js` files only when needed; they are injected by `@match` and can be enabled, disabled or edited.
-- **Current v1.0.0**: the executable is now `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default.
+- **Current v1.0.1**: injected userscripts are wrapped in a Tampermonkey-style function before syncing, so scripts with a top-level `return` no longer fail as classic content scripts; the executable is `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default. The latest published package is still v1.0.0.
 
 ### Tech Stack
 
