@@ -53,6 +53,7 @@ namespace YouhouApp
             if (paths.HasKernel)
             {
                 log.Info("内核已就绪：" + paths.ChromiumExe);
+                KernelSecurityService.EnsureReadable(paths, log);
             }
             else
             {

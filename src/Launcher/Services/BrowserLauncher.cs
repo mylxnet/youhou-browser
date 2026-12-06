@@ -35,9 +35,11 @@ namespace YouhouApp.Services
                 return new LaunchResult
                 {
                     Ok = false,
-                    Error = "内核尚未安装：缺少 chromium\\chromium.exe，请放入开源 Chromium 便携内核后重试。"
+                    Error = "内核尚未安装：缺少 chromium\\chromium.exe，请放入 Chrome 便携内核后重试。"
                 };
             }
+
+            KernelSecurityService.EnsureReadable(_paths, _log);
 
             string profileDir = ProfileDir(_paths, siteId, identityId);
             // 该内核快照首次创建档案时会丢弃命令行网址，先起窗口再复用实例打开网址

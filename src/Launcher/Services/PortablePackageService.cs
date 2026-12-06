@@ -102,7 +102,7 @@ namespace YouhouApp.Services
             }
             else
             {
-                plan.Warnings.Add("未找到 LICENSES 目录，压缩包内将缺少 Chromium 许可文件");
+                plan.Warnings.Add("未找到 LICENSES 目录，压缩包内将缺少 Chrome 内核许可文件");
             }
 
             AddOptionalFile(plan, errors, "LICENSE.txt");

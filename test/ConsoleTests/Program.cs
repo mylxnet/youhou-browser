@@ -46,6 +46,7 @@ namespace YouhouConsoleTests
                 Run("脚本删除", TestScriptDelete);
                 Run("扩展脚本同步", TestScriptSync);
                 Run("manifest 生成", TestManifest);
+                Run("内核沙箱权限", TestKernelSecurity);
                 Run("真实 gkexam 脚本（可选）", TestRealGkexam);
                 Run("便携打包", TestPortablePackage);
                 Run("进程登记与关闭", TestProcessRegistry);
@@ -645,6 +646,16 @@ namespace YouhouConsoleTests
             var missing = service.Sync(paths, config);
             Check(missing.Warnings.Any(w => w.Contains("缺失")), "缺失源文件应给出警告");
             Check(!File.Exists(Path.Combine(paths.ExtScriptsDir, "s_44444444.user.js")), "缺失源文件不应复制");
+        }
+
+        private static void TestKernelSecurity()
+        {
+            var paths = NewPaths("kernel");
+            string exe = Path.Combine(paths.ChromiumDir, "chromium.exe");
+            File.WriteAllBytes(exe, new byte[] { 0x4D, 0x5A });
+
+            Check(KernelSecurityService.EnsureReadable(paths, null), "应为内核目录授予 AppContainer 读取权限");
+            Check(KernelSecurityService.EnsureReadable(paths, null), "权限已存在时应直接返回成功");
         }
 
         private static void TestManifest()
