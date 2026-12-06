@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
 using YouhouApp.Models;
 
 namespace YouhouApp.Services
@@ -57,14 +58,61 @@ namespace YouhouApp.Services
             return ImportParsed(content, parsed.Script, config, conflictResolver);
         }
 
+        public ImportResult ImportText(
+            string text,
+            string sourceName,
+            AppConfig config,
+            Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver,
+            ScriptEntry targetEntry = null)
+        {
+            if (text == null)
+            {
+                return Fail("E-IMP-001", "内容为空，未找到 UserScript 头部");
+            }
+
+            byte[] content;
+            try
+            {
+                content = new UTF8Encoding(false, true).GetBytes(text);
+            }
+            catch (EncoderFallbackException)
+            {
+                return Fail("E-IMP-008", "脚本不是合法的 UTF-8 文本");
+            }
+
+            var parsed = _parser.Parse(content, sourceName ?? "脚本编辑器");
+            if (!parsed.Ok)
+            {
+                return Fail(parsed.Code, parsed.Message);
+            }
+
+            return ImportParsed(content, parsed.Script, config, conflictResolver, targetEntry);
+        }
+
         public ImportResult ImportParsed(
             byte[] content,
             ParsedScript parsed,
             AppConfig config,
-            Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver)
+            Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver,
+            ScriptEntry targetEntry = null)
         {
-            var existing = config.scripts.FirstOrDefault(s =>
-                string.Equals(s.name, parsed.Name, StringComparison.OrdinalIgnoreCase));
+            ScriptEntry existing;
+            if (targetEntry != null)
+            {
+                var collision = config.scripts.FirstOrDefault(s =>
+                    !ReferenceEquals(s, targetEntry) &&
+                    string.Equals(s.name, parsed.Name, StringComparison.OrdinalIgnoreCase));
+                if (collision != null)
+                {
+                    return Fail("E-IMP-023", "名称「" + parsed.Name + "」已被其他脚本使用");
+                }
+                existing = targetEntry;
+            }
+            else
+            {
+                existing = config.scripts.FirstOrDefault(s =>
+                    string.Equals(s.name, parsed.Name, StringComparison.OrdinalIgnoreCase));
+            }
 
             if (existing != null &&
                 string.Equals(existing.sha256, parsed.Sha256, StringComparison.OrdinalIgnoreCase) &&
@@ -81,7 +129,7 @@ namespace YouhouApp.Services
 
             int versionCompare = existing == null ? 0 : UserscriptParser.CompareVersions(existing.version, parsed.Version);
             ConflictChoice choice;
-            if (existing == null)
+            if (existing == null || targetEntry != null)
             {
                 choice = ConflictChoice.Replace;
             }
@@ -153,7 +201,7 @@ namespace YouhouApp.Services
             entry.file = parsed.File;
             entry.matches = parsed.Matches.ToList();
             entry.runAt = parsed.RunAt;
-            entry.enabled = true;
+            entry.enabled = targetEntry == null || targetEntry.enabled;
             entry.sha256 = parsed.Sha256;
             entry.size = parsed.Size;
             entry.importedAt = DateTimeOffset.Now.ToString("o");

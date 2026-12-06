@@ -166,9 +166,30 @@
                         </Grid>
 
                         <Grid x:Name="ScriptsPanel">
-                            <ListBox x:Name="ScriptList" Background="Transparent" BorderThickness="0"
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="12,8,12,2">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="NewScriptButton" Content="新建脚本"
+                                            Click="NewScript_Click"
+                                            Style="{StaticResource PrimaryButton}" />
+                                    <Button x:Name="EditScriptButton" Content="编辑"
+                                            Click="EditScript_Click"
+                                            Style="{StaticResource FlatButton}" Width="52"
+                                            Margin="8,0,0,0" IsEnabled="False" />
+                                </StackPanel>
+                                <TextBlock Text="双击可编辑" FontSize="10.5" Foreground="#9CA3AF"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+
+                            <ListBox x:Name="ScriptList" Grid.Row="1" Background="Transparent"
+                                     BorderThickness="0"
                                      Margin="8,4,8,0" ItemContainerStyle="{StaticResource SiteItem}"
                                      SelectionChanged="ScriptList_SelectionChanged"
+                                     MouseDoubleClick="ScriptList_MouseDoubleClick"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
@@ -202,7 +223,8 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
 
-                            <StackPanel x:Name="ScriptEmptyPanel" VerticalAlignment="Center"
+                            <StackPanel x:Name="ScriptEmptyPanel" Grid.Row="1"
+                                        VerticalAlignment="Center"
                                         HorizontalAlignment="Center" Margin="20,0">
                                 <TextBlock Text="脚本库为空" FontSize="14" FontWeight="SemiBold"
                                            Foreground="#374151" HorizontalAlignment="Center" />

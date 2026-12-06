@@ -5,8 +5,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v0.6.3-0F766E)](CHANGELOG.md)
-[![Stage](https://img.shields.io/badge/Stage-M7%20%E4%BE%BF%E6%90%BA%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
+[![Version](https://img.shields.io/badge/Version-v0.6.4-0F766E)](CHANGELOG.md)
+[![Stage](https://img.shields.io/badge/Stage-M8%20%E8%84%9A%E6%9C%AC%E7%BC%96%E8%BE%91%E5%99%A8-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -16,12 +16,12 @@
 
 - 目标机装不上油猴、也装不了扩展时的离线替代方案：程序自带浏览器内核，不依赖任何商店；
 - 专为固定业务站点设计：从启动器打开站点，脚本自动按 `@match` 注入；
-- 脚本由使用者自己导入，支持更新、禁用和备份，不把脚本写死在程序里；
+- 脚本由使用者自己导入或在内置编辑器里粘贴，支持更新、禁用和备份，不把脚本写死在程序里；
 - 站点可绑定身份：同一网址建两个入口、分别用两个账号同时登录，互不影响；
 - 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
 - 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
 
-> 当前为 **M7 版本（v0.6.3）**：已产出解压即用的 U 盘便携包并通过包内实跑；启动默认进入「站点」页；浏览器窗口标题（任务栏悬停名称）追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；程序目录不可写时直接报错退出，不向 `%LOCALAPPDATA%` 等外部位置写数据。
+> 当前为 **M8 版本（v0.6.4）**：脚本页新增内置编辑器，可新建或编辑 `.user.js`，保存后实时校验、备份并入库；无内核运行时，打开站点前会重建扩展，新脚本下次打开即生效。v0.6.4 便携目录与 zip 已产出，并通过目录包与解压副本冒烟；启动默认进入「站点」页，浏览器窗口标题追加身份名；档案粒度「站点 × 身份」，同一网址的两个入口各自登录、互不串档；所有数据只写在程序目录内。
 
 ### 🎯 核心特性
 
@@ -33,8 +33,9 @@
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
 | 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 已完成 |
 | 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
+| 脚本编辑 | 内置编辑器新建/编辑，行号、实时解析预览、Ctrl+S；保存沿用校验/备份/冲突流程 | 已完成 |
 | 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
-| 扩展生成 | 启动时把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
+| 扩展生成 | 启动时及无内核运行时打开站点前，把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
 | 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
 | 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
 | 窗口标识 | 浏览器窗口标题（任务栏悬停名称）追加身份名，页面换标题后自动补回 | 已完成 |
@@ -47,6 +48,12 @@
 | ![脚本页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
 *M4：启动时日志显示扩展生成结果；截图演示「界面导入测试 v1.2.3」启用与禁用*
+
+| 脚本编辑器 |
+|---|
+| ![脚本编辑器](doc/images/launcher-editor.png) |
+
+*M8：新建或编辑完整 `.user.js`，右侧实时显示校验状态与元数据*
 
 | 真实注入（Chromium 161.0.8203.0） |
 |---|
@@ -64,12 +71,12 @@
 
 **用户（部署即用）**
 
-解压 `YouhouApp-v0.6.3-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+解压 `YouhouApp-v0.6.4-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
 
 包内目录：
 
 ```text
-YouhouApp-v0.6.3-win64/
+YouhouApp-v0.6.4-win64/
 ├─ Launcher.exe              启动器
 ├─ Launcher.exe.config
 ├─ Newtonsoft.Json.dll
@@ -125,12 +132,13 @@ youhou/
 │  ├─ Assets/              应用图标
 │  ├─ App.xaml             应用入口、单实例
 │  ├─ MainWindow.xaml      主界面
+│  ├─ ScriptEditorWindow.xaml 脚本编辑器
 │  ├─ SiteEditWindow.xaml  站点编辑对话框
 │  └─ IdentityManagerWindow.xaml 身份管理
 ├─ doc/                    设计、技术方案、状态文档
 │  └─ images/              README 截图
-├─ prototype/              界面原型（HTML）
-├─ test/ConsoleTests/      net48 控制台测试（164 项断言）
+├─ prototype/              界面原型（HTML，含脚本编辑器 demo）
+├─ test/ConsoleTests/      net48 控制台测试（182 项断言）
 ├─ scripts/                构建与打包脚本（规划）
 ├─ tools/                  内核清单（规划）
 ├─ chromium/               便携内核（体积大，不入库；放在 exe 同级）
@@ -153,6 +161,7 @@ youhou/
 | 查看运行日志 | 主界面「运行日志」，或「打开日志目录」 |
 | 添加/编辑站点 | 左侧「站点」→「添加站点/编辑」；同一网址可建多个入口 |
 | 导入脚本 | 左侧「脚本」→「导入脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
+| 新建/编辑脚本 | 左侧「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
 | 启停脚本 | 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
 | 管理身份 | 顶栏「管理」，或切换顶栏「身份」下拉作为默认身份 |
 | 再次打开启动器 | 直接双击，会唤起已运行的窗口 |
@@ -183,7 +192,7 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M7 (v0.6.3)** — a portable package (exe + DLL + kernel + licenses) is built and verified from the extracted zip; the app opens on the Sites tab by default and browser window titles carry the bound identity name; each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
+A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M8 (v0.6.4)** — the Scripts tab now has a built-in editor for creating or editing full `.user.js` files with live validation, backups and conflict handling; when no kernel is running, the extension is rebuilt before opening a site. The v0.6.4 portable package and zip are built and smoke-tested both from the directory and an extracted copy; each site entry keeps its own profile and browser process per bound identity, so two entries of the same URL never share sessions.
 
 ### Tech Stack
 

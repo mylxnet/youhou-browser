@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using YouhouApp.Models;
 using YouhouApp.Services;
 using YouhouApp.ViewModels;
@@ -365,6 +368,11 @@ namespace YouhouApp
                 return;
             }
 
+            if (!_registry.AnyRunning)
+            {
+                BuildExtension();
+            }
+
             LaunchResult result;
             try
             {
@@ -445,6 +453,7 @@ namespace YouhouApp
             bool hasSelection = row != null;
             ToggleScriptButton.IsEnabled = hasSelection;
             DeleteScriptButton.IsEnabled = hasSelection;
+            EditScriptButton.IsEnabled = hasSelection;
             ToggleScriptButton.Content = hasSelection && !row.Enabled ? "启用" : "禁用";
         }
 
@@ -457,6 +466,120 @@ namespace YouhouApp
         private void ScriptList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             UpdateScriptButtons();
+        }
+
+        private void NewScript_Click(object sender, RoutedEventArgs e)
+        {
+            OpenScriptEditor(null, null);
+        }
+
+        private void EditScript_Click(object sender, RoutedEventArgs e)
+        {
+            EditSelectedScript();
+        }
+
+        private void ScriptList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (SelectedScript != null)
+            {
+                EditSelectedScript();
+            }
+        }
+
+        private void EditSelectedScript()
+        {
+            var row = SelectedScript;
+            if (row == null)
+            {
+                return;
+            }
+            var entry = FindScript(row.File);
+            if (entry == null)
+            {
+                return;
+            }
+
+            string content;
+            try
+            {
+                content = File.ReadAllText(
+                    Path.Combine(_paths.ScriptsDir, entry.file),
+                    new UTF8Encoding(false, true));
+            }
+            catch (Exception ex)
+            {
+                _log.Error("读取脚本失败：" + ex.Message);
+                MessageBox.Show("读取脚本文件失败：" + ex.Message, "编辑脚本",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            OpenScriptEditor(entry, content);
+        }
+
+        private void OpenScriptEditor(ScriptEntry entry, string content)
+        {
+            var otherNames = _config.scripts
+                .Where(s => !ReferenceEquals(s, entry))
+                .Select(s => s.name);
+            var dialog = new ScriptEditorWindow(entry, content, otherNames,
+                (owner, text) => SaveEditorText(owner, text, entry))
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() != true || dialog.SavedEntry == null)
+            {
+                return;
+            }
+
+            RefreshScriptList(dialog.SavedEntry.file);
+            MarkPendingIfRunning();
+        }
+
+        private ImportResult SaveEditorText(Window owner, string text, ScriptEntry target)
+        {
+            Func<ScriptEntry, ParsedScript, int, ConflictChoice> resolver = null;
+            if (target == null)
+            {
+                resolver = (existing, parsed, versionCompare) =>
+                    ResolveScriptConflict(owner, existing, parsed, versionCompare);
+            }
+
+            var result = _importService.ImportText(text, "脚本编辑器", _config, resolver, target);
+            if (!result.Ok)
+            {
+                return result;
+            }
+
+            try
+            {
+                _configService.Save(_config);
+            }
+            catch (Exception ex)
+            {
+                _log.Error("保存配置失败：" + ex.Message);
+                return new ImportResult
+                {
+                    Ok = false,
+                    Code = "E-IMP-024",
+                    Message = "脚本已写入，但配置保存失败：" + ex.Message
+                };
+            }
+
+            if (result.Skipped)
+            {
+                _log.Info("脚本编辑器：" + result.Message + "（" + result.Entry.name + "）");
+                return result;
+            }
+
+            _log.Info((target == null ? "新建脚本：" : "保存脚本：") + result.Entry.name +
+                      " v" + result.Entry.version + "（" + result.Entry.file + "）");
+            if (!string.IsNullOrEmpty(result.BackupPath))
+            {
+                _log.Info("旧版本已备份：" + result.BackupPath);
+            }
+            return result;
         }
 
         private void ImportScripts_Click(object sender, RoutedEventArgs e)
@@ -542,7 +665,19 @@ namespace YouhouApp
 
         private ConflictChoice ResolveScriptConflict(ScriptEntry existing, ParsedScript parsed, int versionCompare)
         {
-            var dialog = new ScriptConflictWindow(existing, parsed, versionCompare) { Owner = this };
+            return ResolveScriptConflict(this, existing, parsed, versionCompare);
+        }
+
+        private ConflictChoice ResolveScriptConflict(
+            Window owner,
+            ScriptEntry existing,
+            ParsedScript parsed,
+            int versionCompare)
+        {
+            var dialog = new ScriptConflictWindow(existing, parsed, versionCompare)
+            {
+                Owner = owner ?? this
+            };
             return dialog.ShowDialog() == true ? dialog.Choice : ConflictChoice.Cancel;
         }
 

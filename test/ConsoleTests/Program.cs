@@ -40,6 +40,7 @@ namespace YouhouConsoleTests
                 Run("脚本解析与哈希", TestParserAccept);
                 Run("脚本版本比较", TestVersionCompare);
                 Run("导入与同名覆盖", TestImportFlow);
+                Run("编辑器保存", TestScriptEditorSave);
                 Run("备份保留数量", TestBackupRetention);
                 Run("脚本删除", TestScriptDelete);
                 Run("扩展脚本同步", TestScriptSync);
@@ -466,6 +467,77 @@ namespace YouhouConsoleTests
             Check(loaded.scripts[0].version == "0.9.0" && loaded.scripts[0].matches.Count == 2,
                 "版本与匹配规则应回读");
             Check(loaded.scripts[0].enabled, "启用状态应回读");
+        }
+
+        private static void TestScriptEditorSave()
+        {
+            var paths = NewPaths("editor");
+            var log = new LogService(paths);
+            var config = new ConfigService(paths, log).Load();
+            var service = new ImportService(paths);
+
+            var created = service.ImportText(MakeScript("编辑器脚本", "1.0.0"), "编辑器.user.js", config, null);
+            Check(created.Ok && !created.Skipped, "编辑器新建应成功：" + created.Message);
+            var entry = created.Entry;
+            Check(config.scripts.Count == 1 && entry.enabled, "新建脚本应启用");
+            byte[] onDisk = File.ReadAllBytes(Path.Combine(paths.ScriptsDir, entry.file));
+            Check(onDisk.Length > 3 && !(onDisk[0] == 0xEF && onDisk[1] == 0xBB && onDisk[2] == 0xBF),
+                "编辑器保存不应带 BOM");
+
+            var empty = service.ImportText(null, "编辑器.user.js", config, null);
+            Check(!empty.Ok && empty.Code == "E-IMP-001", "空内容应报 E-IMP-001");
+            var invalid = service.ImportText("console.log(1);", "编辑器.user.js", config, null);
+            Check(!invalid.Ok && invalid.Code == "E-IMP-001", "无头部应报 E-IMP-001");
+
+            entry.enabled = false;
+            entry.order = 7;
+            string oldFile = entry.file;
+            bool resolverCalled = false;
+            var edited = service.ImportText(
+                MakeScript("编辑器脚本", "1.1.0"),
+                "编辑器.user.js",
+                config,
+                (e, p, c) =>
+                {
+                    resolverCalled = true;
+                    return ConflictChoice.Cancel;
+                },
+                entry);
+            Check(edited.Ok && !edited.Skipped && ReferenceEquals(edited.Entry, entry),
+                "编辑保存应沿用同一条目：" + edited.Message);
+            Check(!resolverCalled, "编辑保存不应触发冲突对话框");
+            Check(entry.version == "1.1.0" && !entry.enabled, "编辑应更新版本并保留禁用状态");
+            Check(entry.order == 7, "编辑应保留排序");
+            Check(!File.Exists(Path.Combine(paths.ScriptsDir, oldFile)), "编辑后旧文件应清理");
+            Check(!string.IsNullOrEmpty(edited.BackupPath) && File.Exists(edited.BackupPath),
+                "编辑覆盖前应备份");
+
+            var same = service.ImportText(
+                MakeScript("编辑器脚本", "1.1.0"), "编辑器.user.js", config, null, entry);
+            Check(same.Ok && same.Skipped, "内容未变化应跳过");
+
+            var renamed = service.ImportText(
+                MakeScript("编辑器脚本改", "1.2.0"), "编辑器.user.js", config, null, entry);
+            Check(renamed.Ok && renamed.Entry.name == "编辑器脚本改", "编辑可改名");
+            Check(config.scripts.Count == 1, "改名不应新增条目");
+
+            var otherBytes = Encoding.UTF8.GetBytes(MakeScript("另一个脚本", "1.0.0"));
+            var other = service.ImportParsed(
+                otherBytes,
+                new UserscriptParser().Parse(otherBytes, "o.user.js").Script,
+                config,
+                null);
+            Check(other.Ok, "冲突测试需先导入另一脚本");
+
+            var collide = service.ImportText(
+                MakeScript("另一个脚本", "2.0.0"), "编辑器.user.js", config, null, entry);
+            Check(!collide.Ok && collide.Code == "E-IMP-023", "编辑改名撞名应报 E-IMP-023");
+            Check(entry.name == "编辑器脚本改", "撞名失败不应改变名称");
+
+            new ConfigService(paths, log).Save(config);
+            var loaded = new ConfigService(paths, new LogService(paths)).Load();
+            Check(loaded.scripts.Count == 2 && loaded.scripts.Any(s => s.name == "另一个脚本"),
+                "编辑器保存结果应回读");
         }
 
         private static void TestBackupRetention()

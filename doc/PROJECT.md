@@ -1,6 +1,6 @@
 # 优猴桌面版 技术方案
 
-> 版本：v0.6.3（M7 便携包） · 作者：by Mr lin · 日期：2026-12-06
+> 版本：v0.6.4（M8 脚本编辑器） · 作者：by Mr lin · 日期：2026-12-06
 > 本文件是**实现层**技术文档；产品目的、交互规则、边界口径以 [DESIGN.md](DESIGN.md) 为准。
 
 ---
@@ -11,7 +11,7 @@
 
 - Windows 10/11 桌面程序，绿色目录，离线可用，免管理员；
 - 自带开源 Chromium 内核，扩展以 `world: "MAIN"` 注入脚本；
-- 目标机使用者可导入/更新/禁用/删除 `.user.js`；
+- 目标机使用者可导入、新建/编辑、更新、禁用、删除 `.user.js`；
 - 支持多身份档案，同站点可同时登录不同账号；
 - 站点入口、实时日志、单实例启动器。
 
@@ -78,6 +78,7 @@ youhou/
 │   ├─ app.manifest               PerMonitorV2 DPI
 │   ├─ App.xaml / App.xaml.cs     单实例、全局异常
 │   ├─ MainWindow.xaml(.cs)       主界面
+│   ├─ ScriptEditorWindow.xaml(.cs) 脚本编辑器
 │   ├─ Models/
 │   │   ├─ AppConfig.cs           配置根
 │   │   ├─ IdentityEntry.cs
@@ -507,8 +508,9 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 | M5.1 | 站点×身份档案隔离、纯便携路径 | 1 | 已完成 |
 | M6 | 完整界面与状态机 | 2.5 | 待开始 |
 | M7 | 打包与自测 | 1 | 已完成（打包与自测；目标机验收待做） |
+| M8 | 脚本编辑器 | 1 | 已完成 |
 | 缓冲 | 环境与兼容问题 | 2 | — |
-| 合计 | | 约 14 人日 | — |
+| 合计 | | 约 15 人日 | — |
 
 M1 实际落地：`src/Launcher/`（App/主窗口/路径/日志/单实例/图标），Release 构建通过，启动与单实例已实测。
 
@@ -527,6 +529,8 @@ M7 实际落地（v0.6.1）：生成 `dist/YouhouApp-v0.6.1-win64/` 与同名 zi
 v0.6.2 界面调整：左栏标签顺序改为「站点」在前、「脚本」在后，启动默认进入站点页；版本升至 0.6.2，便携包重打为 `YouhouApp-v0.6.2-win64`（SHA256 `3DBBA3FF...BCC2B`），包解压启动日志为 v0.6.2、默认站点页、退出码 0。
 
 v0.6.3 窗口标识：新增 `WindowTitleService`，启动器为已登记档案的可见顶层窗口追加 ` - 身份名`（如 `页面标题 - Chromium - 管理员`），页面自身改标题后 600ms 内补回；不改网页 `document.title`。`test/ConsoleTests` 增至 17 组 / 164 项断言；真实内核本地页实测初始与改名后标题均带身份名，退出码 0、内核 0 个。
+
+M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模式，左侧行号文本区、右侧实时解析预览（`@name`/`@version`/`@match`/`@run-at`/`@grant`/文件名），支持 Ctrl+S、载入示例与清空；`ImportService.ImportText` 复用字节解析与 `ImportParsed`，新增可选 `targetEntry` 使编辑固定更新原条目并保留 `enabled`/`order`，改名撞到其他脚本返回 E-IMP-023；新建同名仍走覆盖/另存/取消。`MainWindow` 增加「新建脚本/编辑/双击」入口，并在无内核运行时于打开站点前重建扩展与 manifest，使导入或编辑后的脚本无需重启启动器即可下次生效。`test/ConsoleTests` 增至 18 组 / 182 项断言；WPF UI Automation 完成新建、非法输入禁用保存、编辑回读与改版本保存，退出码 0。便携包重打为 `dist/YouhouApp-v0.6.4-win64/` 与 zip（481,747,136 字节，SHA256 `97F4918C...9419E1`），目录与解压副本冒烟通过。
 
 ## 十六、风险与对策
 
@@ -608,7 +612,12 @@ public ImportResult ImportService.Import(
     Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver);
 public ImportResult ImportService.ImportParsed(
     byte[] content, ParsedScript parsed, AppConfig config,
-    Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver);
+    Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver,
+    ScriptEntry targetEntry = null); // v0.6.4 编辑器：定向更新原条目
+public ImportResult ImportService.ImportText(
+    string text, string sourceName, AppConfig config,
+    Func<ScriptEntry, ParsedScript, int, ConflictChoice> conflictResolver,
+    ScriptEntry targetEntry = null);
 
 public static string ScriptStorage.Backup(AppPaths paths, string fileName);
 public static void ScriptStorage.Write(AppPaths paths, string fileName, byte[] content);
