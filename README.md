@@ -1,13 +1,13 @@
 # 优猴浏览器
 
-> **优猴浏览器** · WPF + 开源 Chromium / 让油猴脚本在离线内网电脑上直接跑起来
+> **优猴浏览器** · WPF + 开源 Chromium / 同一站点多身份隔离登录，油猴脚本作为可选增强
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
 [![Version](https://img.shields.io/badge/Version-v0.7.0-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
-[![Stage](https://img.shields.io/badge/Stage-M9%20%E4%BE%BF%E6%90%BA%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
+[![Stage](https://img.shields.io/badge/Stage-M9%20%E5%A4%9A%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
 [English](#english) | [中文](#中文)
 
@@ -15,70 +15,69 @@
 
 ### ✨ 这是什么
 
-- 目标机装不上油猴、也装不了扩展时的离线替代方案：程序自带浏览器内核，不依赖任何商店；
-- 专为固定业务站点设计：从启动器打开站点，脚本自动按 `@match` 注入；
-- 脚本由使用者自己导入或在内置编辑器里粘贴，支持更新、禁用和备份，不把脚本写死在程序里；
-- 站点可绑定身份：同一网址建两个入口、分别用两个账号同时登录，互不影响；
-- 每个站点入口按「站点 × 身份」保存独立档案和独立浏览器进程，不会与另一个账号串会话；
-- 绿色目录、免安装、免管理员；所有数据只写在程序目录内，整个程序可放 U 盘带走。
+- **多身份隔离是主线**：同一个网址可以建多个站点入口，每个入口绑定一个身份；两个账号可同时在线，Cookie、缓存与登录态互不串扰；
+- **独立档案与进程**：每个「站点 × 身份」使用独立 `profiles/` 档案和 Chromium 进程，任务栏标题自动追加身份名，便于区分账号；
+- **绿色便携**：自带浏览器内核，免安装、免管理员；站点、身份、档案与日志都只写在程序目录内，可整目录放 U 盘；
+- **打包带走**：顶栏「打包」把当前站点、身份、内核和可选脚本打成个人 zip，换电脑解压即用，首次打开站点重新登录；
+- **脚本是可选增强**：需要时再导入油猴脚本，按 `@match` 自动注入；支持编辑、启停和备份，不导入脚本不影响多身份使用；
+- **离线可用**：不依赖扩展商店、油猴或外网服务。
 
-> 当前为 **M9 版本（v0.7.0）**：顶栏原「设置」占位改为「打包」，可把当前站点、身份、脚本、启动器与内核打成个人便携 zip。默认排除登录档案、日志、备份与缓存，配置中不写入本机路径；解压到另一台电脑或 U 盘即可运行，首次打开站点重新登录。界面仍为「站点为主」，顶栏「脚本」进入整页脚本管理，内置编辑器保存后实时校验、备份并入库。
+> 当前为 **v0.7.0**：产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。
 
 ### 🎯 核心特性
 
 | 特性 | 描述 | 状态 |
 |---|---|---|
-| 便携启动器 | 单实例运行，重复启动唤起已有窗口 | 已完成 |
-| 站点入口 | 用户自行添加/编辑/删除站点，每个站点绑定一个身份 | 已完成 |
+| 多身份站点入口 | 同一网址可建多个入口，每个绑定不同身份，同时登录多个账号 | 已完成 |
+| 档案与进程隔离 | 每「站点 × 身份」独立 `user-data-dir` 与进程，Cookie/localStorage/缓存互不可见 | 已完成 |
+| 窗口身份标识 | 浏览器标题追加身份名（如 `页面标题 - Chromium - 管理员`），页面换标题后自动补回 | 已完成 |
+| 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
+| 便携启动器 | 单实例运行，重复启动唤起已有窗口；数据只写程序目录 | 已完成 |
 | 路径自检 | 程序目录不可写时明确报错退出；数据只留在便携目录内 | 已完成 |
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
-| 自带内核 | 开源 Chromium 便携构建，`--load-extension` 注入 | 已完成 |
-| 脚本导入 | `.user.js` 头部校验、SHA256 命名、同名覆盖/另存、备份保留 3 份 | 已完成 |
-| 脚本编辑 | 内置编辑器新建/编辑，行号、实时解析预览、Ctrl+S；保存沿用校验/备份/冲突流程 | 已完成 |
-| 脚本管理 | 顶栏「脚本」进入整页管理，上传/新建/编辑/启停/删除集中操作，站点列表常驻主界面 | 已完成 |
-| 脚本启停 | 列表启用/禁用/删除；浏览器运行时提示「待生效」 | 已完成 |
-| 扩展生成 | 启动时及无内核运行时打开站点前，把启用脚本同步到 `ext/scripts/`，按 run-at + order 生成 MV3 manifest（`world: MAIN`） | 已完成 |
-| 站点隔离 | 每站点×身份独立 `user-data-dir` 与进程；同网址双入口可同时登录、互不串档 | 已完成 |
-| 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
-| 窗口标识 | 浏览器窗口标题（任务栏悬停名称）追加身份名，页面换标题后自动补回 | 已完成 |
-| 内置打包 | 顶栏「打包」把当前站点、身份、脚本与内核打成个人便携 zip；默认不含登录档案/日志/备份，解压即用 | 已完成 |
+| 自带内核 | 开源 Chromium 便携构建，为各身份档案提供独立运行环境 | 已完成 |
+| 内置打包 | 顶栏「打包」导出站点、身份、内核与可选脚本；默认不含登录档案/日志/备份 | 已完成 |
+| 脚本导入与编辑 | 可选导入/新建/编辑 `.user.js`，头部校验、备份、同名冲突处理 | 已完成（增强项） |
+| 脚本启停与同步 | 顶栏「脚本」整页管理；启动或打开站点前同步到 `ext/` 并生成 MV3 manifest | 已完成（增强项） |
 
 ### 📸 界面
 
-| 脚本管理页 | 已禁用 | 站点页 | 身份管理 |
-|---|---|---|---|
-| ![脚本管理页](doc/images/launcher-scripts.png) | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
+| 多身份隔离实测（同网址、两个身份） | 站点页 | 身份管理 |
+|---|---|---|
+| ![多身份隔离](doc/images/v060-isolation.png) | ![站点页](doc/images/launcher-sites.png) | ![身份管理](doc/images/launcher-identities.png) |
 
-*界面重排后：站点列表常驻主界面；顶栏「脚本」进入整页管理，启停后统计即时更新*
+*主线：同一网址建两个入口并绑定不同身份，两个档案、两个进程同时在线；窗口标题带身份名，互不串档。*
 
-| 脚本编辑器 |
-|---|
-| ![脚本编辑器](doc/images/launcher-editor.png) |
+| 脚本管理（可选增强） | 脚本编辑器 |
+|---|---|
+| ![脚本管理页](doc/images/launcher-scripts.png) | ![脚本编辑器](doc/images/launcher-editor.png) |
 
-*M8：新建或编辑完整 `.user.js`，右侧实时显示校验状态与元数据*
+*需要脚本增强时，再从顶栏「脚本」导入、编辑或启停；不导入脚本不影响多身份登录。*
 
-| 真实注入（Chromium 161.0.8203.0） |
-|---|
-| ![注入验证](doc/images/kernel-injected.png) |
+| 已禁用脚本 | 真实注入（Chromium 161.0.8203.0） |
+|---|---|
+| ![已禁用](doc/images/launcher-scripts-disabled.png) | ![注入验证](doc/images/kernel-injected.png) |
 
-*M5：从启动器打开本地站点后，脚本把标题改为 `UH-INJECTED` 并插入绿色 `INJECTED-OK` 标记*
-
-| 站点隔离实测（同网址、两个身份） |
-|---|
-| ![站点隔离](doc/images/v060-isolation.png) |
-
-*M5.1：左＝入口 A 复开后读取到自己的 `A`；右＝同网址的入口 B 首次打开为 `none`，两档案、两进程互不串档*
+*脚本为增强项：禁用/启用即时更新统计；注入验证用本地页确认 `@match` 生效。*
 
 ### 🚀 快速开始
 
 **用户（部署即用）**
 
-解压官方包 `YouhouApp-v0.6.6-win64.zip` 到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。从 v0.7.0 起，也可以在已配置好的启动器里点顶栏「打包」，直接生成包含当前站点、身份、脚本和内核的个人便携包，不需要手工复制目录。
+解压发布包（当前版本 `v0.7.0`）到可写目录（U 盘亦可），双击 `Launcher.exe`。目标机需 Windows 10/11 及系统自带 .NET Framework 4.8，无需安装。
+
+先配多身份：
+
+1. 顶栏「管理」新建身份，例如「管理员」「学员」；
+2. 「添加站点」时同一网址建两个入口，分别绑定两个身份；
+3. 双击入口打开，两个账号可同时在线；窗口标题会追加身份名，便于区分。
+
+需要脚本增强时，再从顶栏「脚本」导入或新建 `.user.js`；不导入脚本也能正常使用多身份登录。
 
 包内目录：
 
 ```text
-YouhouApp-v0.6.6-win64/
+YouhouApp-v0.7.0-win64/
 ├─ Launcher.exe              启动器
 ├─ Launcher.exe.config
 ├─ Newtonsoft.Json.dll
@@ -89,8 +88,9 @@ YouhouApp-v0.6.6-win64/
 
 应用内「打包」生成的 zip 在根目录下多一个以包名命名的文件夹，内含 `config.json` 与 `README-PACKAGE.txt`；`config.json` 已移除本机脚本路径，登录档案不打包。
 
-- 站点、身份、脚本、登录档案全部写在包内；换机请整包拷贝，登录态和已存密码受 Windows 用户绑定保护，跨机器/跨用户不通用；
+- 站点、身份、登录档案全部写在包内；换机请整包拷贝，登录态和已存密码受 Windows 用户绑定保护，跨机器/跨用户不通用；
 - 使用「打包」生成的个人便携包默认不含 `profiles/`、日志和备份；到新机器解压后首次打开站点需要重新登录；
+- 脚本是可选增强项，脚本文件与启用状态会随配置打包；
 - 程序目录必须可写；只读位置（如部分光盘）会直接报错退出；
 - 包内 `LICENSES/NOTICE.txt` 记录了内核版本、源码地址与第三方许可说明。
 
@@ -114,16 +114,18 @@ NuGet 已配置华为云国内镜像（`NuGet.config`）。
 |---|---|---|
 | 界面 | WPF / .NET Framework 4.8 | Win10/11 自带运行时，免安装 |
 | 语言 | C# 7.3 | 兼容 net48 |
+| 身份隔离 | 每「站点 × 身份」独立 profile + Chromium 进程 | 多账号同时在线、互不串档 |
 | 内核 | 开源 Chromium 便携构建 | 161.0.8203.0（Windows x64），BSD 许可 |
-| 注入 | MV3 扩展 `world: "MAIN"` | 运行时生成 manifest |
+| 脚本增强 | MV3 扩展 `world: "MAIN"` | 可选导入脚本，运行时生成 manifest |
 | 构建 | .NET SDK 8 + PowerShell 7 | 开发机构建，输出便携目录 |
 
 ### 🔒 数据与隐私
 
 - 全部数据保存在程序目录（exe 同级），不写 `%LOCALAPPDATA%` 或其它外部位置，不上传任何服务器；
+- 每个身份的登录档案独立保存；档案受 Windows 用户加密保护，换机/换 Windows 用户后需要重新登录；
 - 程序目录不可写时启动器会报错退出，请把整个目录放到可写文件夹或 U 盘；
 - 日志只记录路径、操作与错误，不记录账号密码；
-- 脚本由使用者导入，导入前请确认来源可信。
+- 脚本为可选增强，由使用者自行导入，导入前请确认来源可信。
 
 ### 📁 项目结构
 
@@ -163,14 +165,15 @@ youhou/
 
 | 想做什么 | 怎么做 |
 |---|---|
+| 同一站点同时登录多个账号 | 同一网址建多个站点入口，分别绑定不同身份；双击各入口打开 |
+| 添加/编辑站点 | 左侧「站点」→「添加站点/编辑」；同一网址可建多个入口 |
+| 管理身份 | 顶栏「管理」新建/重命名/删除身份，或切换顶栏「身份」下拉作为默认身份 |
 | 打开数据目录 | 主界面右侧「打开数据目录」 |
 | 查看运行日志 | 主界面「运行日志」，或「打开日志目录」 |
-| 添加/编辑站点 | 左侧「站点」→「添加站点/编辑」；同一网址可建多个入口 |
-| 导入脚本 | 顶栏「脚本」→「上传脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
-| 新建/编辑脚本 | 顶栏「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
-| 启停脚本 | 顶栏「脚本」→ 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
-| 管理身份 | 顶栏「管理」，或切换顶栏「身份」下拉作为默认身份 |
 | 生成个人便携包 | 顶栏「打包」→ 选择保存位置 → 开始打包；默认不含登录档案，目标机首次打开需重新登录 |
+| 导入脚本（可选） | 顶栏「脚本」→「上传脚本」，可多选 `.user.js`；同名时选择覆盖/另存/取消 |
+| 新建/编辑脚本（可选） | 顶栏「脚本」→「新建脚本」，或选中后点「编辑」/双击；粘贴完整 `.user.js`，右侧预览通过后保存 |
+| 启停脚本（可选） | 顶栏「脚本」→ 选中脚本后点「禁用/启用」；删除会把文件移入 `data/backup/scripts/` |
 | 再次打开启动器 | 直接双击，会唤起已运行的窗口 |
 | 构建最新版本 | `dotnet build src/Launcher/Launcher.csproj -c Release` |
 | 运行测试 | `dotnet run --project test/ConsoleTests -c Release` |
@@ -199,11 +202,18 @@ youhou/
 
 ### What is this
 
-A portable Windows launcher that runs Tampermonkey-style userscripts offline without installing any browser extension store. It bundles an open-source Chromium build and injects user-imported scripts by their `@match` rules. **Current stage: M9 (v0.7.0)** — the top-bar **Package** button creates a personal portable zip containing the current sites, identities, scripts, launcher and kernel. Login profiles, logs and backups are excluded by default, and the saved config contains no machine-local paths; extract it on another PC or USB drive and log in again on first open. The main window stays site-first, with a full-page script manager and built-in editor.
+A portable Windows browser for multi-account work: open the same site in several isolated identities at the same time, without switching browsers or leaking sessions between accounts.
+
+- Each site entry binds to one identity; the same URL can be added multiple times with different identities.
+- Every site × identity pair gets its own Chromium profile and process, so cookies, localStorage, IndexedDB and cache stay separate.
+- Browser window titles append the identity name, making parallel accounts easy to tell apart.
+- The program is a green directory: no installer, no admin rights, no data outside the program folder, and it can run from a USB drive.
+- Userscripts are an optional enhancement: import Tampermonkey-style `.user.js` files only when needed; they are injected by `@match` and can be enabled, disabled or edited.
+- **Current v0.7.0**: the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default.
 
 ### Tech Stack
 
-WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium 161.0.8203.0 · Manifest V3 content scripts with `world: "MAIN"`.
+WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium 161.0.8203.0 · one profile and process per site × identity · optional MV3 content scripts with `world: "MAIN"`.
 
 ### Quick Start
 
@@ -212,9 +222,11 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 # output: src/Launcher/bin/Release/net48/Launcher.exe
 ```
 
+Create two identities, add the same URL twice with different identities, then open both entries to run two accounts side by side.
+
 ### Data & Privacy
 
-All data stays inside the program folder, which makes the whole directory USB-portable. No fallback outside the folder, no telemetry, no uploads.
+All data stays inside the program folder, which makes the whole directory USB-portable. No fallback outside the folder, no telemetry, no uploads. Profiles are encrypted for the current Windows user and must be logged in again after moving to another PC or Windows account.
 
 ### License
 
