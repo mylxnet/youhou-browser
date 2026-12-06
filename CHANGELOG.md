@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v1.0.2 | 2026-12-06 | 换用 Chrome for Testing 161.0.8204.0 内核，支持 H.264/AAC 视频播放；启动时自动为内核补 AppContainer 读取权限 |
 | v1.0.1 | 2026-12-06 | 修复脚本注入兼容性：同步到 `ext/scripts` 前统一套油猴式函数包装，顶层 `return` 脚本不再报语法错误 |
 | v1.0.0 | 2026-12-06 | 启动器可执行文件更名为 `YouhouBrowser.exe`，版本升至 1.0.0；打包白名单、单实例标识、测试与文档同步，实战目录已替换 |
 | v0.7.0 | 2026-12-06 | 顶栏「设置」改为「打包」，生成个人便携 zip（含配置/脚本/内核，默认排除登录档案与日志） |
@@ -24,6 +25,33 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v1.0.2（2026-12-06）
+
+**背景**
+
+- 实战站点视频报「Error loading media: File could not be played」：原内置开源 Chromium 快照未带 H.264/AAC 等专有编解码，站点依赖这些编码时无法播放；
+- 要求不依赖目标机是否装有 Edge/Chrome，必须由随包内核直接播放。
+
+**变更**
+
+- 内核替换为 Chrome for Testing 161.0.8204.0（Windows x64，`chrome-win64.zip`），可执行文件仍重命名为 `chromium.exe`，目录结构、启动参数与档案格式保持兼容；
+- 新增 `KernelSecurityService`：启动检查与打开站点前探测并补齐 `ALL APPLICATION PACKAGES (S-1-15-2-1)` 对内核目录的 `(OI)(CI)(RX)` 权限；权限已存在时只记日志，缺失时调用 `icacls` 授予并回读验证。原因是便携 Chrome 的 AppContainer 子进程若读不到可执行文件，会出现「Sandbox cannot access executable」并使网络服务崩溃重启；
+- 未装内核时的错误提示、打包警告措辞同步为「Chrome 便携内核」；版本升至 1.0.2，`app.manifest` 程序集标识同步为 1.0.2.0。
+
+**验证**
+
+- 构建 0 警告 0 错误，`FileVersion 1.0.2.0`，`ProductVersion 1.0.2+ed8cd6c8...`；ConsoleTests 19 组 / 225 项断言通过（新增「内核沙箱权限」组：临时目录伪造 `chromium.exe`，连续两次 `EnsureReadable` 均返回真）；
+- 内核能力：headless 探针 `canPlayType` 对 `avc1.42E01E`、`avc1+mp4a.40.2`、`mp4a.40.2`、`vp9` 均返回 `probably`，`MediaSource` 支持 `avc1+mp4a`（MSE=true）；
+- 真实 MP4 播放验证通过（本地页 `VIDEO_OK`），`--load-extension` + `world: MAIN` 注入在新内核同样有效；
+- 档案版本兼容：新内核可沿用原 161.0.8203.0 档案，无降级提示；
+- 部署：`D:\mysoft\YouhouApp` 已替换为 1.0.2 exe 与新内核（687 MB / 32 个顶层条目），旧内核移入 `D:\mysoft\YouhouApp-backup-20261206-211500-v1.0.1-kernel-161.0.8203.0`；`config.json` 未改动（SHA256 `04F77107...D7AA`），启动冒烟日志含 `内核沙箱读取权限已具备（ALL APPLICATION PACKAGES）`，退出码 0。
+
+**已知边界**
+
+- 未附带 Widevine CDM，DRM 加密视频（部分付费课程）仍可能无法播放；需在真实站点确认是否走 DRM；
+- Chrome for Testing 为 Google 构建的 Chrome 二进制（含专有组件），不同于原 BSD 快照；随包再分发需自行评估 Google 条款，`LICENSES/NOTICE.txt` 已改为如实描述并指向包内 `ABOUT`；
+- CfT Canary 更新频繁，当前锁 161.0.8204.0；升级时先回归 `--load-extension` 注入与 H.264 播放。
 
 ### v1.0.1（2026-12-06）
 

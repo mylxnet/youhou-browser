@@ -20,6 +20,10 @@ namespace YouhouApp.Services
             }
             if (HasAppContainerAccess(exe))
             {
+                if (log != null)
+                {
+                    log.Info("内核沙箱读取权限已具备（ALL APPLICATION PACKAGES）");
+                }
                 return true;
             }
 

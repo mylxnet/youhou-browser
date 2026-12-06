@@ -64,7 +64,7 @@ Chromium 进程 × N（每个站点×身份档案一个）
 | 运行时 | .NET Framework 4.8 | 系统自带，免安装 |
 | 语言 | C# 7.3 | net48 默认支持上限附近，避免新语法 |
 | UI | WPF | 原生窗口、DPI 支持、无第三方 UI 库 |
-| 内核 | 开源 Chromium 便携构建 | 161.0.8203.0（Win x64），锁版本 + SHA256 |
+| 内核 | Chrome for Testing 便携构建 | 161.0.8204.0（Win x64，含 H.264/AAC），锁版本 + SHA256 |
 | 扩展 | Manifest V3 | 最小权限，无远程代码 |
 | 构建 | .NET SDK 8 + ReferenceAssemblies 包；PowerShell 7 打包 | 国内 NuGet 镜像 |
 | 安装形态 | 免安装目录（zip） | 不用 MSI，不做自注册 |
@@ -454,7 +454,7 @@ dotnet build src/Launcher/Launcher.csproj -c Release
 - 包内启动器为 `YouhouBrowser.exe`（项目文件仍为 `Launcher.csproj`），版本写入 exe 属性、界面、README 与包名；
 - 包名 ASCII，目录与 zip 同名；
 - 内核升级：替换 `chromium/`，保留 `profiles/` 与 `data/`；
-- 随包附对应内核修订版的 BSD 全文、Newtonsoft MIT 与 `NOTICE.txt`；该快照未内置 `LICENSES.chromium.html`，已在 NOTICE 中说明来源与获取方式。
+- 随包附 Newtonsoft MIT、`NOTICE.txt` 与内核自带 `ABOUT`；Chrome for Testing 为 Google 构建（含专有组件），NOTICE 如实说明来源、版本与再分发提示；
 
 ## 十四、测试方案
 
@@ -549,19 +549,21 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 
 启动器更名（v1.0.0）：用户可见可执行文件由 `Launcher.exe` 改为 `YouhouBrowser.exe`，输出配置同步为 `YouhouBrowser.exe.config`；项目文件 `Launcher.csproj`、根命名空间 `YouhouApp` 与目录结构保持不变。`app.manifest` 程序集标识改为 `YouhouApp.Browser`，单实例互斥体由 `Local\YouhouApp.Launcher` 改为 `Local\YouhouApp.Browser`。应用内打包白名单、包内 `README-PACKAGE.txt`、控制台打包测试与用户/开发文档全部切换到新文件名。版本升至 1.0.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 19 组 / 221 项断言通过，产物 FileVersion 1.0.0.0。正式 dist v1.0.0 已产出：`dist/YouhouApp-v1.0.0-win64/` 与同名 zip，267 个文件（内核 259），494,309,568 字节，SHA256 `17140DB9...AED16`；无 config/profiles/data/ext/logs/debug.log，`unzip -t` 无错误，解压副本启动日志 v1.0.0、退出码 0、无残留。GitHub Release v1.0.0 已创建并上传正式 zip：Release ID `471135377`，资产 ID `840688805`，下载地址 https://github.com/mylxnet/youhou-browser/releases/download/v1.0.0/YouhouApp-v1.0.0-win64.zip；GitHub digest 与本地 SHA256 一致，下载端 HTTP 200、`Content-Length` 494,309,568。
 
+视频内核替换（v1.0.2）：实战站点视频报「Error loading media: File could not be played」，定位为原开源 Chromium 快照未带 H.264/AAC。选用 Chrome for Testing 161.0.8204.0（Windows x64 `chrome-win64.zip`），重命名主程序为 `chromium.exe`，保持目录与启动参数不变，档案可直接沿用。新增 `KernelSecurityService`：启动检查与打开站点前探测 `ALL APPLICATION PACKAGES (S-1-15-2-1)` 对内核目录的 `(OI)(CI)(RX)` 访问，缺失时调用 `icacls` 授予并回读验证；权限已存在时也写一条日志，便于目标机排查。验证：构建 0 警告 0 错误，ConsoleTests 19 组 / 225 项断言通过；headless 探针 H.264/AAC/VP9 均为 `probably`、MSE 支持 `avc1+mp4a`；真实 MP4 播放 `VIDEO_OK`，`--load-extension` 注入有效；实战目录已替换 exe 与新内核，`config.json` 未改动，启动日志含权限就绪行，退出码 0。已知边界：未附带 Widevine，DRM 视频可能仍无法播放；CfT 为 Google 构建，再分发需评估条款。
+
 内置便携打包（v0.7.0）：顶栏原「设置」占位改为「打包」。新增 `PortablePackageService` 与 `PackageWindow`：服务按白名单构建打包计划，校验启动器文件、内核、脚本存在性/大小/SHA256，收集配置引用的脚本与 `chromium/`、`LICENSES/` 等；默认排除 `profiles/`、`logs/`、`data/backup/`、`ext/`、缓存与未引用脚本。配置以 `JObject` 快照写入，逐条移除脚本 `sourceFile`；包内附加 `README-PACKAGE.txt`。写入使用 ZIP64、UTF-8 文件名与 1 MB 流式复制，先写 `.partial` 再原子改名，检查剩余空间并支持取消，完成后计算 SHA256。版本升至 0.7.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 增至 19 组 / 221 项断言；WPF UI Automation 从顶栏打开对话框、核对摘要、设置路径并完成生成 zip，包内配置不含本机路径，退出码 0。完整内核临时包（494,634,057 字节、273 条目、SHA256 `4E57313D...B88BE4`）无 profiles/logs/backup/ext 条目，解压副本启动日志为 v0.7.0、身份 3 / 站点 2 / 脚本 4、扩展复制 4 个脚本，退出码 0。已提交并推送 `a75073d`，部署到 `D:\mysoft\YouhouApp`（0.7.0.0，config/data/profiles 保留），本机启动与打包预检通过。文档同期重新定位为「多身份为主、脚本为副」。正式 dist v0.7.0 已产出：`dist/YouhouApp-v0.7.0-win64/` 与同名 zip，267 个文件、494,309,545 字节、SHA256 `E1098BC6...931F20`，zip 完整性通过，解压副本启动日志 v0.7.0、退出码 0；目标机真实业务站点重新登录尚待验收。
 
 ## 十六、风险与对策
 
 | 风险 | 影响 | 对策 |
 |---|---|---|
-| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 已用 161.0.8203.0 验证通过；升级内核前先回归注入 |
+| 选定内核不支持 `--load-extension` 或 `world: MAIN` | 扩展不加载 | 已用 CfT 161.0.8204.0 验证通过；升级内核前先回归注入 |
 | 杀软拦截便携内核 | 打不开 | 说明文档提示加白；后续考虑签名 |
 | SmartScreen 拦截启动器 | 首次运行受限 | 交付说明；后续购证书签名 |
 | 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |
 | 站点会话策略导致双账号仍互踢 | 需求不达 | 真实账号先验证，再决定是否需站点侧配合 |
 | 用户导入恶意脚本 | 页面数据被读 | 固定提示 + SHA256；MAIN 世界无扩展权限 |
-| 打包遗漏许可证 | 合规风险 | 包内 `LICENSES/` 强制含 BSD 全文、MIT 与 NOTICE；发布前核对 |
+| 打包遗漏许可证 | 合规风险 | 包内 `LICENSES/` 强制含 MIT 全文、NOTICE 与内核 `ABOUT`；发布前核对 |
 | 个人包误含登录档案/本机路径 | 隐私泄露或目标机无法运行 | 白名单只收集配置引用脚本；配置快照移除 `sourceFile`；打包测试覆盖排除项与路径 |
 
 ## 十七、附录
@@ -573,7 +575,7 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 | UI/运行时 | .NET Framework 4.8 | 系统组件 | 免安装 |
 | 构建 | Microsoft.NETFramework.ReferenceAssemblies | MIT | 仅构建期 |
 | JSON | Newtonsoft.Json 13.0.3 | MIT | 配置读写，随包附 DLL |
-| 内核 | 开源 Chromium 构建 | BSD | 随包附许可证 |
+| 内核 | Chrome for Testing 构建 | Google 条款 | 含专有组件，NOTICE 如实说明 |
 | 其他 | 无 | — | 不引入第三方 UI 库 |
 
 ### B. 关键接口（M2 实现签名）

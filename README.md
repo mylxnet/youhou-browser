@@ -1,11 +1,11 @@
 # 优猴浏览器
 
-> **优猴浏览器** · WPF + 开源 Chromium / 同一站点多身份隔离登录，油猴脚本作为可选增强
+> **优猴浏览器** · WPF + Chrome for Testing 内核 / 同一站点多身份隔离登录，油猴脚本作为可选增强
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
-[![Kernel](https://img.shields.io/badge/Kernel-Chromium%20161.0.8203.0-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v1.0.1-0F766E)](CHANGELOG.md)
+[![Kernel](https://img.shields.io/badge/Kernel-Chrome%20for%20Testing%20161.0.8204.0-0F766E)](doc/DESIGN.md)
+[![Version](https://img.shields.io/badge/Version-v1.0.2-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 [![Stage](https://img.shields.io/badge/Stage-M9%20%E5%A4%9A%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
@@ -22,7 +22,7 @@
 - **脚本是可选增强**：需要时再导入油猴脚本，按 `@match` 自动注入；支持编辑、启停和备份，不导入脚本不影响多身份使用；
 - **离线可用**：不依赖扩展商店、油猴或外网服务。
 
-> 当前源码为 **v1.0.1**：修复脚本注入兼容性（同步前统一套油猴式函数包装，顶层 `return` 脚本不再报错）；可执行文件为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。最新发布包仍为 v1.0.0。
+> 当前源码为 **v1.0.2**：内置内核换成 Chrome for Testing 161.0.8204.0，支持站点 H.264/AAC 视频播放，启动时自动补齐内核沙箱读取权限；沿用 v1.0.1 的脚本函数包装修复。可执行文件为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。最新发布包仍为 v1.0.0。
 
 ### 🎯 核心特性
 
@@ -35,7 +35,7 @@
 | 便携启动器 | 单实例运行，重复启动唤起已有窗口；数据只写程序目录 | 已完成 |
 | 路径自检 | 程序目录不可写时明确报错退出；数据只留在便携目录内 | 已完成 |
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
-| 自带内核 | 开源 Chromium 便携构建，为各身份档案提供独立运行环境 | 已完成 |
+| 自带内核 | Chrome for Testing 161（含 H.264/AAC），为各身份档案提供独立运行环境；启动时自动补沙箱读取权限 | 已完成 |
 | 内置打包 | 顶栏「打包」导出站点、身份、内核与可选脚本；默认不含登录档案/日志/备份 | 已完成 |
 | 脚本导入与编辑 | 可选导入/新建/编辑 `.user.js`，头部校验、备份、同名冲突处理 | 已完成（增强项） |
 | 脚本启停与同步 | 顶栏「脚本」整页管理；启动或打开站点前同步到 `ext/` 并生成 MV3 manifest | 已完成（增强项） |
@@ -54,7 +54,7 @@
 
 *需要脚本增强时，再从顶栏「脚本」导入、编辑或启停；不导入脚本不影响多身份登录。*
 
-| 已禁用脚本 | 真实注入（Chromium 161.0.8203.0） |
+| 已禁用脚本 | 真实注入（Chrome for Testing 161.0.8204.0） |
 |---|---|
 | ![已禁用](doc/images/launcher-scripts-disabled.png) | ![注入验证](doc/images/kernel-injected.png) |
 
@@ -81,7 +81,7 @@ YouhouApp-v1.0.0-win64/
 ├─ YouhouBrowser.exe         启动器
 ├─ YouhouBrowser.exe.config
 ├─ Newtonsoft.Json.dll
-├─ chromium/                 开源 Chromium 161.0.8203.0
+├─ chromium/                 Chrome for Testing 161.0.8204.0（含 H.264/AAC）
 ├─ LICENSES/                 Chromium BSD、Newtonsoft MIT、NOTICE
 └─ README.txt                启动与便携注意事项
 ```
@@ -115,7 +115,7 @@ NuGet 已配置华为云国内镜像（`NuGet.config`）。
 | 界面 | WPF / .NET Framework 4.8 | Win10/11 自带运行时，免安装 |
 | 语言 | C# 7.3 | 兼容 net48 |
 | 身份隔离 | 每「站点 × 身份」独立 profile + Chromium 进程 | 多账号同时在线、互不串档 |
-| 内核 | 开源 Chromium 便携构建 | 161.0.8203.0（Windows x64），BSD 许可 |
+| 内核 | Chrome for Testing 便携构建 | 161.0.8204.0（Windows x64），含 H.264/AAC；启动时自动补 AppContainer 读取权限 |
 | 脚本增强 | MV3 扩展 `world: "MAIN"` | 可选导入脚本，运行时生成 manifest |
 | 构建 | .NET SDK 8 + PowerShell 7 | 开发机构建，输出便携目录 |
 
@@ -187,6 +187,7 @@ youhou/
 | 删除身份被拒绝 | 该身份仍被站点引用，或已是最后一个身份；先改绑/删除站点 |
 | 程序目录被拒绝写入 | 便携模式要求程序目录可写；请把整个目录放到可写文件夹或 U 盘后重试（日志有原因） |
 | 构建失败提示找不到引用程序集 | 确认网络可访问 `NuGet.config` 中的国内镜像 |
+| 视频提示无法播放 | 先确认内核目录已是 Chrome for Testing 161（含 H.264/AAC）；个别付费/DRM 视频还需要 Widevine，本包未附带 |
 
 ### 📜 更新日志
 
@@ -194,7 +195,7 @@ youhou/
 
 ### 📄 许可证
 
-本项目采用 [MIT 许可证](LICENSE) 开源，可自由使用、修改与分发，需保留版权与许可声明。随包分发的 Chromium 为 BSD 许可，包内已附对应修订版许可证全文；第三方组件许可见 `LICENSES/`。
+本项目采用 [MIT 许可证](LICENSE) 开源，可自由使用、修改与分发，需保留版权与许可声明。随包分发的内核为 Google 构建的 Chrome for Testing 161.0.8204.0（含专有组件，非 BSD 许可），包内 `LICENSES/NOTICE.txt` 与内核目录 `ABOUT` 已如实说明来源与版权；再分发前请自行确认 Google 相关条款。未附带 Widevine CDM，DRM 加密视频可能无法播放。第三方组件许可见 `LICENSES/`。
 
 ---
 
@@ -209,11 +210,11 @@ A portable Windows browser for multi-account work: open the same site in several
 - Browser window titles append the identity name, making parallel accounts easy to tell apart.
 - The program is a green directory: no installer, no admin rights, no data outside the program folder, and it can run from a USB drive.
 - Userscripts are an optional enhancement: import Tampermonkey-style `.user.js` files only when needed; they are injected by `@match` and can be enabled, disabled or edited.
-- **Current v1.0.1**: injected userscripts are wrapped in a Tampermonkey-style function before syncing, so scripts with a top-level `return` no longer fail as classic content scripts; the executable is `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default. The latest published package is still v1.0.0.
+- **Current v1.0.2**: the bundled kernel is Chrome for Testing 161.0.8204.0, which plays H.264/AAC video and still honors `--load-extension`; the launcher now grants the AppContainer read permission on the kernel at startup. Injected userscripts stay wrapped in a Tampermonkey-style function, so scripts with a top-level `return` work. The executable is `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default. The latest published package is still v1.0.0.
 
 ### Tech Stack
 
-WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · portable Chromium 161.0.8203.0 · one profile and process per site × identity · optional MV3 content scripts with `world: "MAIN"`.
+WPF on .NET Framework 4.8 · C# 7.3 · Newtonsoft.Json 13.0.3 · Chrome for Testing 161.0.8204.0 (H.264/AAC) · one profile and process per site × identity · optional MV3 content scripts with `world: "MAIN"`.
 
 ### Quick Start
 
@@ -230,4 +231,4 @@ All data stays inside the program folder, which makes the whole directory USB-po
 
 ### License
 
-Released under the [MIT License](LICENSE). The bundled Chromium remains BSD-licensed.
+Released under the [MIT License](LICENSE). The bundled kernel is Google's Chrome for Testing 161.0.8204.0, which contains proprietary components and is not BSD-licensed; see `LICENSES/NOTICE.txt` and the kernel's `ABOUT` file. Widevine CDM is not bundled, so DRM-protected video may not play.
