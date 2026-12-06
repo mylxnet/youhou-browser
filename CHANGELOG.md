@@ -35,9 +35,12 @@
 
 **验证**
 
-- Release 构建 0 警告 0 错误；
+- Release 构建 0 警告 0 错误，`FileVersion 1.0.1.0`，`ProductVersion 1.0.1+e7b21bc...`；
 - ConsoleTests 19 组 / 223 项断言全部通过（新增顶层 `return` 脚本同步与包装断言）；
-- 实战目录 `D:\mysoft\YouhouApp` 部署 1.0.1 后，`ext/scripts` 三个脚本均为包装形式，`node vm` 以经典脚本编译全部通过。
+- 用产品代码在临时目录同步真实「自动登录培训网」脚本：原文件编译报 `SyntaxError: Illegal return statement`，包装后编译通过；重复同步 `Copied=0`；
+- 实战目录 `D:\mysoft\YouhouApp` 已替换 exe（SHA256 `7971AAF4...38C2`，旧 exe 改名备份），`config.json` 未改动（SHA256 `04F77107...D7AA`）；`ext/scripts` 三个启用脚本均为包装形式并全部通过经典脚本编译；
+- 部署时旧启动器实例仍在运行，新 exe 将在下次启动优猴浏览器时生效并完成幂等同步；
+- 部署前备份：`D:\mysoft\YouhouApp-backup-20261206-195300-v1.0.0-pre-v1.0.1`。
 
 ### v1.0.0（2026-12-06）
 

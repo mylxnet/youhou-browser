@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-源码与测试已到 v1.0.1：真实业务站点反馈「脚本在本地 Edge + 油猴可用，在内置内核报错」，定位为「自动登录培训网」脚本含顶层 `return`——油猴以函数包裹执行所以合法，直接作为 content script 注入则报 `SyntaxError: Illegal return statement` 且整段不执行。修复方式为 `ScriptLibraryService.Sync` 写入 `ext/scripts` 前统一套 `(function () { ... })();` 包装（与油猴一致），版本号升至 1.0.1。Release 构建 0 警告 0 错误，ConsoleTests 19 组 / 223 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已部署 1.0.1：`ext/scripts` 三个脚本均为包装形式，`node vm` 经典脚本编译全部通过，`config.json`、`data/`、`profiles/`、`logs/` 未改动。** 正式 dist/tag/Release 仍停留在 v1.0.0（Release ID `471135377`），是否重打 v1.0.1 发布待定。目标机与真实业务站点重新登录验收待做。
+源码与测试已到 v1.0.1：真实业务站点反馈「脚本在本地 Edge + 油猴可用，在内置内核报错」，定位为「自动登录培训网」脚本含顶层 `return`——油猴以函数包裹执行所以合法，直接作为 content script 注入则报 `SyntaxError: Illegal return statement` 且整段不执行。修复方式为 `ScriptLibraryService.Sync` 写入 `ext/scripts` 前统一套 `(function () { ... })();` 包装（与油猴一致），版本号升至 1.0.1。Release 构建 0 警告 0 错误，`FileVersion 1.0.1.0`，`ProductVersion 1.0.1+e7b21bc...`，ConsoleTests 19 组 / 223 项断言通过。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.1 exe（SHA256 `7971AAF4...38C2`），`config.json` 未改动（SHA256 `04F77107...D7AA`），`ext/scripts` 三个启用脚本均为包装形式并通过经典脚本编译；部署时旧启动器实例仍在运行，新 exe 于下次启动生效。** 正式 dist/tag/Release 仍停留在 v1.0.0（Release ID `471135377`），是否重打 v1.0.1 发布待定。目标机与真实业务站点重新登录验收待做。
 
 ## v1.0.1 脚本注入兼容修复（2026-12-06）
 
@@ -21,7 +21,11 @@
 
 - [x] 包装实现与测试更新
 - [x] Release 构建 0 警告 0 错误，ConsoleTests 19 组 / 223 项断言通过
-- [x] 部署实战目录并验证 `ext/scripts` 包装与语法通过
+- [x] 产品代码临时目录实测：真实脚本原文件报 `Illegal return statement`，包装后编译通过
+- [x] 部署前备份：`D:\mysoft\YouhouApp-backup-20261206-195300-v1.0.0-pre-v1.0.1`
+- [x] 实战目录替换 1.0.1 exe，配置与用户数据未改动
+- [x] 实战 `ext/scripts` 三个启用脚本包装并通过编译
+- [ ] 新 exe 启动冒烟（需关闭当前运行的旧启动器后重开）
 - [ ] 提交/推送、dist/tag/Release（待授权）
 - [ ] 目标机/U 盘与真实业务站点重新登录验收
 
