@@ -51,7 +51,10 @@
 - 构建 0 警告 0 错误，`FileVersion 1.0.4.0`；ConsoleTests 20 组 / 237 项断言通过，失败 0 项；
 - 全局单实例实测：已有一个实例在运行（`dist\YouhouApp-v1.0.3-win64\YouhouBrowser.exe`，PID 2888）时，从另一临时目录启动 v1.0.4 新 exe → 立即以退出码 0 退出，不产生窗口、`config.json`、日志或数据目录，原实例保持运行且不受影响；
 - 启动失败弹窗与退出路径（临时目录，先前构建已验证）：目录只放 exe 与 `.config`、缺 `Newtonsoft.Json.dll` 时，进程弹出「优猴浏览器」错误框并保持响应，日志记录「启动失败：System.IO.FileNotFoundException … Newtonsoft.Json」及调用栈（`ConfigService.Load` ← `MainWindow..ctor` ← `StartLauncher` ← `OnStartup`）；关闭弹窗后退出码 1、日志记录「启动器退出，退出码 1」、无「保存配置失败」、不生成 `config.json`；再次启动仍能弹窗（互斥体已释放）；
-- 临时验证目录与脚本已清理；实战目录 `D:\mysoft\YouhouApp` 未替换，dist 未重打，tag/Release 待授权。
+- 提交：`b5eb3df`（`main`，含代码与文档）；本地已构建、产出 dist 并部署；
+- 正式 dist：`dist/YouhouApp-v1.0.4-win64/` 与同名 zip（282 个文件，260,224,400 字节，SHA256 `8099ACAF196EFFCF5B898A9A43C23D12E1DBA74C5C4B0DAE90F0DF2CC103AB9F`），无 config/profiles/data/ext/logs，含 `chromium/chromium.exe` 与 `WidevineCdm/LICENSE`；包内 `YouhouBrowser.exe` SHA256 `6A7DC021C06CD1C7DCD4C22092CACA6F12A525FD133B0A8013B0B6999BCBD7E0`（`ProductVersion 1.0.4+b5eb3df…`）；zip 完整性 `unzip -t` 无错误；解压副本冒烟：启动日志 v1.0.4、内核已就绪、沙箱读取权限就绪、启动检查完成，窗口标题「优猴浏览器」；运行期间从 dist 目录启动第二份立即退出码 0 且 dist 目录保持干净；正常关闭退出码 0、无残留进程；
+- 部署：`D:\mysoft\YouhouApp` 已替换 1.0.4 exe（`6A7DC021…BCBD7E0`）、`.config`、`README.txt` 与 `LICENSES/NOTICE.txt`；`config.json` 哈希未变（SHA256 `04F77107…D7AA`），data/profiles/ext/logs 未改动；旧文件备份于 `D:\mysoft\YouhouApp-backup-20261217-2238-v1.0.3-pre-v1.0.4`；部署后冒烟：日志 v1.0.4、内核已就绪、沙箱权限就绪、配置已加载、脚本 3 个启用、启动检查完成，退出码 0、无残留；
+- 临时验证目录与脚本已清理；`main` 推送、tag `v1.0.4` 与 GitHub Release 待完成（本机 GitHub 凭据需重新认证）。
 
 **已知边界**
 
