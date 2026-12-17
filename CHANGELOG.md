@@ -4,7 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
-| v1.0.4 | 2026-12-17 | 修复启动异常只记日志不弹窗导致僵尸进程占锁：启动失败弹窗说明并以退出码 1 退出；缺运行文件（如在压缩包预览中直接运行）提示先完整解压；单实例互斥体全机唯一（`Local\YouhouApp.Browser`），无论从哪个目录启动都只能打开一个实例 |
+| v1.0.4 | 2026-12-17 | 修复启动异常只记日志不弹窗导致僵尸进程占锁：启动失败弹窗说明并以退出码 1 退出；缺运行文件（如在压缩包预览中直接运行）提示先完整解压；单实例互斥体全机唯一（`Local\YouhouApp.Browser`），无论从哪个目录启动都只能打开一个实例；dist 与 GitHub Release v1.0.4 已发布 |
 | v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158（自带 Widevine），DRM 加密视频可播放；扩展改由调试协议 `Extensions.loadUnpacked` 注入，等待后台就绪后再导航；dist 与 GitHub Release v1.0.3 已发布 |
 | v1.0.2 | 2026-12-06 | 换用 Chrome for Testing 161.0.8204.0 内核，支持 H.264/AAC 视频播放；启动时自动为内核补 AppContainer 读取权限 |
 | v1.0.1 | 2026-12-06 | 修复脚本注入兼容性：同步到 `ext/scripts` 前统一套油猴式函数包装，顶层 `return` 脚本不再报语法错误 |
@@ -54,7 +54,8 @@
 - 提交：`b5eb3df`（`main`，含代码与文档）；本地已构建、产出 dist 并部署；
 - 正式 dist：`dist/YouhouApp-v1.0.4-win64/` 与同名 zip（282 个文件，260,224,400 字节，SHA256 `8099ACAF196EFFCF5B898A9A43C23D12E1DBA74C5C4B0DAE90F0DF2CC103AB9F`），无 config/profiles/data/ext/logs，含 `chromium/chromium.exe` 与 `WidevineCdm/LICENSE`；包内 `YouhouBrowser.exe` SHA256 `6A7DC021C06CD1C7DCD4C22092CACA6F12A525FD133B0A8013B0B6999BCBD7E0`（`ProductVersion 1.0.4+b5eb3df…`）；zip 完整性 `unzip -t` 无错误；解压副本冒烟：启动日志 v1.0.4、内核已就绪、沙箱读取权限就绪、启动检查完成，窗口标题「优猴浏览器」；运行期间从 dist 目录启动第二份立即退出码 0 且 dist 目录保持干净；正常关闭退出码 0、无残留进程；
 - 部署：`D:\mysoft\YouhouApp` 已替换 1.0.4 exe（`6A7DC021…BCBD7E0`）、`.config`、`README.txt` 与 `LICENSES/NOTICE.txt`；`config.json` 哈希未变（SHA256 `04F77107…D7AA`），data/profiles/ext/logs 未改动；旧文件备份于 `D:\mysoft\YouhouApp-backup-20261217-2238-v1.0.3-pre-v1.0.4`；部署后冒烟：日志 v1.0.4、内核已就绪、沙箱权限就绪、配置已加载、脚本 3 个启用、启动检查完成，退出码 0、无残留；
-- 临时验证目录与脚本已清理；`main` 推送、tag `v1.0.4` 与 GitHub Release 待完成（本机 GitHub 凭据需重新认证）。
+- 临时验证目录与脚本已清理；
+- 发布：`main` 推送至 `ef84259`（代码 `b5eb3df`、文档 `ef84259`），tag `v1.0.4` 已推送；GitHub Release 已创建（ID `486518776`，非草稿/非预发布，https://github.com/mylxnet/youhou-browser/releases/tag/v1.0.4），资产 `YouhouApp-v1.0.4-win64.zip`（ID `896252623`，260,224,400 字节，state `uploaded`），GitHub digest `sha256:8099acaf196effcf5b898a9a43c23d12e1dba74c5c4b0dae90f0df2cc103ab9f` 与本地 SHA256 一致。
 
 **已知边界**
 
