@@ -47,6 +47,7 @@ namespace YouhouConsoleTests
                 Run("扩展脚本同步", TestScriptSync);
                 Run("manifest 生成", TestManifest);
                 Run("内核沙箱权限", TestKernelSecurity);
+                Run("启动兜底与单实例", TestStartupGuards);
                 Run("真实 gkexam 脚本（可选）", TestRealGkexam);
                 Run("便携打包", TestPortablePackage);
                 Run("进程登记与关闭", TestProcessRegistry);
@@ -665,6 +666,24 @@ namespace YouhouConsoleTests
 
             Check(KernelSecurityService.EnsureReadable(paths, null), "应为内核目录授予 AppContainer 读取权限");
             Check(KernelSecurityService.EnsureReadable(paths, null), "权限已存在时应直接返回成功");
+        }
+
+        private static void TestStartupGuards()
+        {
+            string name = YouhouApp.App.MutexName;
+            Check(name == @"Local\YouhouApp.Browser", "单实例互斥名应为固定的全机唯一名称");
+            Check(name.StartsWith(@"Local\"), "互斥名应限定在当前用户会话命名空间");
+            Check(name.Split('.').Length == 2, "互斥名不应附带目录哈希后缀");
+
+            string missing = YouhouApp.App.BuildStartupFailureMessage(
+                new FileNotFoundException("未能加载文件或程序集 Newtonsoft.Json", "Newtonsoft.Json.dll"));
+            Check(missing.Contains("缺少运行文件"), "缺文件提示应说明缺少运行文件");
+            Check(missing.Contains("完整解压"), "缺文件提示应要求先完整解压");
+            Check(missing.Contains("YouhouBrowser.exe"), "缺文件提示应指明运行文件");
+            Check(missing.Contains("Newtonsoft.Json"), "缺文件提示应保留原始错误详情");
+
+            string generic = YouhouApp.App.BuildStartupFailureMessage(new InvalidOperationException("boom"));
+            Check(generic.Contains("启动失败") && generic.Contains("boom"), "通用启动失败提示应包含原因");
         }
 
         private static void TestManifest()

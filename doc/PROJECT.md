@@ -348,13 +348,15 @@ chromium.exe
 
 ### 8.1 启动
 
-1. 互斥体检查，已有实例则 `SetForegroundWindow` 后退出；
+1. 以固定名称 `Local\YouhouApp.Browser` 创建单实例互斥体（全机当前用户会话内唯一，与程序目录无关），已有实例则 `SetForegroundWindow` 后立即退出（退出码 0，不写配置与日志）；
 2. `PathService` 探测可写目录，确定 Root；
 3. `ConfigService.Load()`，异常走恢复流程；
 4. 校验 `chromium/`、`ext/manifest.template.json` 存在；
 5. `ScriptLibraryService.Sync()` → `ManifestService.Generate()`；
 6. 打开主窗口，恢复上次身份；
 7. 用户点「打开」→ 启动对应身份进程。
+
+启动流程任一步抛异常：写错误日志 → 弹窗（缺 `FileNotFoundException` / `FileLoadException` / `BadImageFormatException` / `DirectoryNotFoundException` 时提示缺少运行文件、先完整解压再运行 `YouhouBrowser.exe`）→ `Shutdown(1)`，`OnExit` 释放互斥体，不残留后台进程。
 
 ### 8.2 导入（浏览器未运行）
 
@@ -384,7 +386,7 @@ chromium.exe
 
 | 风险 | 处理 |
 |---|---|
-| 双开启动器 | 命名互斥体 `Local\YouhouApp.Browser` |
+| 双开启动器 | 命名互斥体 `Local\YouhouApp.Browser`，全机唯一，任意目录都互斥 |
 | 配置写一半 | 临时文件 + `File.Replace` |
 | 浏览器读 manifest 时被改 | 只在启动前生成，运行期不写 |
 | 同身份双启动 | Chromium 自身复用；启动器记录"已运行" |
@@ -416,7 +418,8 @@ chromium.exe
 | 磁盘已满 | IO 异常 | "磁盘空间不足" | 中止操作 |
 | 档案被占用 | 启动异常/锁检测 | "该身份可能已在运行" | 提示复用或关闭 |
 | 内核异常退出 | 退出码 | 日志记录退出码 | 可重试 |
-| 启动器重复启动 | 互斥体 | 无提示，唤起窗口 | 自动 |
+| 启动器重复启动（任意目录） | 互斥体 `Local\YouhouApp.Browser` | 无提示，唤起窗口 | 第二实例退出码 0 退出 |
+| 启动阶段异常 / 缺运行文件 | 启动 try/catch | 弹窗说明原因；缺文件提示先完整解压再运行 | 退出码 1 退出并释放互斥体 |
 
 错误码：`E-IMP-001` 头部缺失、`002` 名称缺失、`003` 匹配缺失、`006` 超大小、`007` BOM、`008` 非 UTF-8、`010` 正则 include、`011` GM 接口、`012` 外部 require、`020` 冲突取消、`021` 备份失败、`022` 写盘失败。
 
@@ -553,6 +556,8 @@ M8 实际落地（v0.6.4）：`ScriptEditorWindow` 提供新建/编辑两种模�
 
 DRM 与注入迁移（v1.0.3）：用户要求随包支持 Widevine。CfT 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，重命名 `chromium.exe`），自带 WidevineCdm 4.10.3112.0（host 10/11，cenc/cbcs）并保留 H.264/AAC。品牌版 Chrome 137+ 已移除 `--load-extension`，扩展改为 `--remote-debugging-port=0` 空启动 → 读 `DevToolsActivePort`（仅 127.0.0.1）→ `Extensions.loadUnpacked`；实测该命令在安装完成前就返回，立即导航会让安装半途而废，故生成的扩展新增空后台 `bg.js`，启动器轮询 target 列表确认 `chrome-extension://<id>/` 出现后再导航（5 秒超时记警告）。验证：构建 0 警告 0 错误，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流播放 `ks=com.widevine.alpha`、1.2 s、768 px；全新档案与 Chrome 161 档案副本均完成“注入 + 导航”，副本档无版本拦截、`Last Version` 写回 158；沙箱 ACL 沿用 v1.0.2 方案。已知边界：DRM 仍需站点 license 服务器可达；Chrome 为 Google 专有构建，再分发需评估条款；会话期间本机存在随机回环调试端口。
 
+启动兜底与全机单实例（v1.0.4）：本机从 zip 预览直接运行 `YouhouBrowser.exe` 时，预览只解出 exe、缺 `Newtonsoft.Json.dll`，`MainWindow` 构造抛 `FileNotFoundException` 后仅写日志并被 `DispatcherUnhandledException` 标为已处理，进程留在后台占用全局互斥体 `Local\YouhouApp.Browser`，导致无窗口、无提示且其他副本无法启动。修复三项：① `App.OnStartup` 全程 try/catch，失败由 `ReportStartupFailure` 写日志、弹「优猴浏览器」错误框后 `Shutdown(1)`，`OnExit` 释放互斥体；② 新增 `BuildStartupFailureMessage`，对 `FileNotFoundException` / `FileLoadException` / `BadImageFormatException` / `DirectoryNotFoundException` 明确提示「缺少运行文件…先完整解压到普通文件夹…运行 YouhouBrowser.exe」并附原始错误；③ 按用户最终要求保持全机唯一单实例：互斥体固定为 `App.MutexName` = `Local\YouhouApp.Browser`，无论程序放在哪个目录，已有实例运行时第二份都会唤起已有窗口并以退出码 0 退出。另修复 `MainWindow` 半成品关闭问题：新增 `_constructed`，构造未完成时 `OnClosing` 不执行检查与 `SaveQuiet`、`OnClosed` 判空 `_titles`，启动失败日志不再出现误导性的「保存配置失败」。版本升至 1.0.4，`app.manifest` 同步 1.0.4.0。验证：构建 0 警告 0 错误，`FileVersion 1.0.4.0`；ConsoleTests 20 组 / 237 项断言通过（新增「启动兜底与单实例」）；临时目录真实场景：缺 DLL 目录弹窗且保持响应，关闭后退出码 1、日志含「启动失败」与「启动器退出，退出码 1」、无「保存配置失败」、不生成 `config.json`，再次启动仍能弹窗（互斥体已释放）；任一实例运行期间从另一目录启动 v1.0.4 新 exe，立即退出码 0，无窗口、无 config/logs，原实例不受影响。未提交、未部署、未重打 dist、未打 tag/Release（待授权）。
+
 内置便携打包（v0.7.0）：顶栏原「设置」占位改为「打包」。新增 `PortablePackageService` 与 `PackageWindow`：服务按白名单构建打包计划，校验启动器文件、内核、脚本存在性/大小/SHA256，收集配置引用的脚本与 `chromium/`、`LICENSES/` 等；默认排除 `profiles/`、`logs/`、`data/backup/`、`ext/`、缓存与未引用脚本。配置以 `JObject` 快照写入，逐条移除脚本 `sourceFile`；包内附加 `README-PACKAGE.txt`。写入使用 ZIP64、UTF-8 文件名与 1 MB 流式复制，先写 `.partial` 再原子改名，检查剩余空间并支持取消，完成后计算 SHA256。版本升至 0.7.0；Release 构建 0 警告 0 错误，`test/ConsoleTests` 增至 19 组 / 221 项断言；WPF UI Automation 从顶栏打开对话框、核对摘要、设置路径并完成生成 zip，包内配置不含本机路径，退出码 0。完整内核临时包（494,634,057 字节、273 条目、SHA256 `4E57313D...B88BE4`）无 profiles/logs/backup/ext 条目，解压副本启动日志为 v0.7.0、身份 3 / 站点 2 / 脚本 4、扩展复制 4 个脚本，退出码 0。已提交并推送 `a75073d`，部署到 `D:\mysoft\YouhouApp`（0.7.0.0，config/data/profiles 保留），本机启动与打包预检通过。文档同期重新定位为「多身份为主、脚本为副」。正式 dist v0.7.0 已产出：`dist/YouhouApp-v0.7.0-win64/` 与同名 zip，267 个文件、494,309,545 字节、SHA256 `E1098BC6...931F20`，zip 完整性通过，解压副本启动日志 v0.7.0、退出码 0；目标机真实业务站点重新登录尚待验收。
 
 ## 十六、风险与对策
@@ -560,6 +565,9 @@ DRM 与注入迁移（v1.0.3）：用户要求随包支持 Widevine。CfT 不含
 | 风险 | 影响 | 对策 |
 |---|---|---|
 | 品牌版 Chrome 不再支持 `--load-extension` | 扩展不加载 | v1.0.3 已改用 CDP `Extensions.loadUnpacked`，并等待后台 target 出现后再导航；升级内核前先回归注入 |
+| 在压缩包预览中直接双击 exe / 副本未完整解压 | 缺 DLL 启动失败 | v1.0.4 缺运行文件弹窗提示先完整解压再运行并以退出码 1 退出 |
+| 多份副本同时运行 | 同一用户会话只能有一个启动器 | v1.0.4 互斥体固定 `Local\YouhouApp.Browser` 全机唯一，任意目录第二份唤起已有窗口后退出 |
+| 启动阶段异常残留僵尸进程占锁 | 无法再次启动且无提示 | v1.0.4 启动流程 try/catch，弹窗说明后 `Shutdown(1)` 并释放互斥体 |
 | 杀软拦截便携内核 | 打不开 | 说明文档提示加白；后续考虑签名 |
 | SmartScreen 拦截启动器 | 首次运行受限 | 交付说明；后续购证书签名 |
 | 多身份内存占用 | 低配机卡顿 | 界面提示；关闭不用的身份 |

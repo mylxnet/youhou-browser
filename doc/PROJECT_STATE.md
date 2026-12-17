@@ -1,10 +1,44 @@
 # 项目状态与交接
 
-> 版本：v1.0.3（DRM/Widevine + CDP 扩展注入；dist 与 GitHub Release v1.0.3 已发布） · 作者：by Mr lin · 更新：2026-12-06
+> 版本：v1.0.4（启动兜底与全机单实例；源码与测试完成，未提交/未部署/未发布） · 作者：by Mr lin · 更新：2026-12-17
 
 ## 当前阶段
 
-源码与测试已到 v1.0.3：按用户要求随包支持 Widevine（DRM）。CfT 161 不含 CDM，手动放入 WidevineCdm 后仍不发起 license 请求（Shaka 6001），故内核换为官方 Chrome 158.0.8127.108 便携副本（528 MB，含 H.264/AAC 与 WidevineCdm 4.10.3112.0）。品牌版 Chrome 137+ 已移除 `--load-extension`，注入扩展改为启动器通过调试协议 `Extensions.loadUnpacked` 加载；实测该命令在安装完成前返回，立即导航会使安装半途而废，因此生成的扩展新增空后台 `bg.js`，启动器确认后台 target 出现后再导航。Release 构建 0 警告 0 错误，`FileVersion 1.0.3.0`，ConsoleTests 19 组 / 229 项断言通过；Widevine 演示流 `ks=com.widevine.alpha`、1.2 s、768 px 播放成功；全新档案与 Chrome 161 档案副本均完成注入 + 导航。**实战目录 `D:\mysoft\YouhouApp` 已替换 1.0.3 exe、Chrome 158 内核与新许可说明，`config.json` 与登录档案未改动，启动冒烟通过。** 正式 dist 已产出 v1.0.3：`dist/YouhouApp-v1.0.3-win64/` 与同名 zip（282 个文件，260,223,618 字节，SHA256 `C2114E3A...233A56`），不含 config/profiles，包内 exe 哈希与实战一致；已打 tag `v1.0.3`（`ba919e8`）并创建 GitHub Release（ID `471222775`，资产 `841106932`，大小 260,223,618 字节，GitHub digest 与本地 SHA256 一致）。真实站点视频（含是否 DRM）与登录态沿用待人工验收。
+源码与测试已到 v1.0.4：修复本机从 zip 预览运行导致的问题——启动异常只记日志不弹窗、僵尸进程占着单实例互斥体；缺运行文件（如在压缩包预览中直接运行）没有「先完整解压再运行」指引；并按用户要求保持全机唯一单实例：互斥体固定为 `Local\YouhouApp.Browser`，无论程序放在哪个目录，同一时间只能打开一个实例（重复启动唤起已有窗口后退出）。现在启动失败弹「优猴浏览器」错误框并以退出码 1 退出、释放互斥体；缺文件提示明确写明缺少运行文件、先完整解压到普通文件夹并运行 `YouhouBrowser.exe`；半成品主窗口关闭时不再误写「保存配置失败」。Release 构建 0 警告 0 错误，`FileVersion 1.0.4.0`，ConsoleTests 20 组 / 237 项断言通过；临时目录真实场景验证弹窗、退出码 1、互斥体释放，以及另一目录启动 v1.0.4 新 exe 立即退出码 0、原实例不受影响。**尚未提交、尚未替换实战目录 `D:\mysoft\YouhouApp`、尚未重打 dist、尚未打 tag/Release；最新发布包仍为 v1.0.3。** v1.0.3 的实战目录替换、dist 与 GitHub Release（ID `471222775`，资产 `841106932`）状态见下节。
+
+## v1.0.4 启动兜底与全机单实例（2026-12-17）
+
+**目标**：启动失败可见、可退出、不占锁；缺运行文件给出可操作提示；全机只允许一个实例，任意目录不例外。
+
+**变更**
+
+1. `App.xaml.cs`：单实例互斥体固定为 `App.MutexName` = `Local\YouhouApp.Browser`（全机当前用户会话内唯一），`OnStartup` 以它创建互斥体，已存在实例则 `NativeMethods.ActivateWindow("优猴浏览器")` 后 `Shutdown()`（退出码 0，不写配置与日志）；`OnStartup` 全程 try/catch，失败交 `ReportStartupFailure`：写错误日志 → 弹窗（标题「优猴浏览器」）→ `Shutdown(1)`，`OnExit` 在 `_ownsMutex` 为真时 `ReleaseMutex` 并 `Dispose`；
+2. `App.xaml.cs`：新增 `BuildStartupFailureMessage`，`FileNotFoundException` / `FileLoadException` / `BadImageFormatException` / `DirectoryNotFoundException` 提示「启动失败：缺少运行文件，程序可能没有完整解压…请先把整个压缩包完整解压到普通文件夹，再运行解压目录中的 YouhouBrowser.exe…」并附原始错误详情；其他异常给通用启动失败提示；`DispatcherUnhandledException` 在主窗口不存在或不可见时使用同一提示并 `Shutdown(1)`；
+3. `MainWindow.xaml.cs`：新增 `_constructed`（构造函数末尾置位），构造中途抛异常时 WPF 在 `Shutdown` 阶段仍会关闭半成品窗口，`OnClosing` 在未完成构造时直接返回、`OnClosed` 判空 `_titles`，避免启动失败日志中再出现误导性的「保存配置失败」；
+4. 版本升至 1.0.4，`Launcher.csproj`（`Version` / `AssemblyVersion` / `FileVersion`）与 `app.manifest` 标识同步 1.0.4.0；`test/ConsoleTests` 新增「启动兜底与单实例」组；README、CHANGELOG、DESIGN、PROJECT 同步。
+
+**完成清单**
+
+- [x] 启动异常弹窗 + 退出码 1 + 释放互斥体
+- [x] 缺运行文件提示（含「缺少运行文件」「完整解压」「YouhouBrowser.exe」与原始错误）
+- [x] 全机唯一单实例：互斥体固定 `Local\YouhouApp.Browser`，任意目录第二份唤起已有窗口后退出
+- [x] 半成品窗口关闭不误写「保存配置失败」
+- [x] Release 构建 0 警告 0 错误，`FileVersion 1.0.4.0`
+- [x] ConsoleTests 20 组 / 237 项断言通过，失败 0 项
+- [x] 真实场景验证（临时目录，已清理）：缺 DLL 目录弹窗并保持响应；关闭弹窗退出码 1、日志含「启动失败」与「启动器退出，退出码 1」、无「保存配置失败」、不生成 `config.json`；再次启动仍能弹窗（互斥体已释放）；任一实例运行期间从另一目录启动 v1.0.4 新 exe 立即退出码 0，无窗口、无 config/logs，原实例保持运行
+- [ ] 提交代码（待授权）
+- [ ] 替换实战目录 `D:\mysoft\YouhouApp`（待授权）
+- [ ] 重打 dist、tag `v1.0.4` 与 GitHub Release（待授权）
+
+**验证记录**
+
+| 项目 | 结果 |
+|---|---|
+| `dotnet build src/Launcher/Launcher.csproj -c Release` | 成功，0 警告 0 错误 |
+| 产物版本 | `FileVersion 1.0.4.0` |
+| ConsoleTests | 通过 237 项，失败 0 项（含新增「启动兜底与单实例」） |
+| 场景 A：仅 exe + `.config`（缺 `Newtonsoft.Json.dll`） | 弹出「优猴浏览器」错误框并保持响应；日志记录「启动失败：System.IO.FileNotFoundException … Newtonsoft.Json」及 `ConfigService.Load` ← `MainWindow..ctor` ← `StartLauncher` ← `OnStartup` 栈；关闭后退出码 1、日志「启动器退出，退出码 1」、无「保存配置失败」、无 `config.json`；重启再次弹窗（注：该场景在互斥体改为固定名称前的临时目录构建上实测，启动兜底代码路径未变） |
+| 场景 B：多目录全局单实例 | 已有 `dist\YouhouApp-v1.0.3-win64\YouhouBrowser.exe`（PID 2888）运行时，从另一目录启动 v1.0.4 新 exe：立即退出码 0，无窗口、无 config/logs/data 生成，原实例保持运行 |
 
 ## v1.0.3 DRM（Widevine）与注入迁移（2026-12-06）
 

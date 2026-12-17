@@ -4,6 +4,7 @@
 
 | 版本 | 日期 | 摘要 |
 |---|---|---|
+| v1.0.4 | 2026-12-17 | 修复启动异常只记日志不弹窗导致僵尸进程占锁：启动失败弹窗说明并以退出码 1 退出；缺运行文件（如在压缩包预览中直接运行）提示先完整解压；单实例互斥体全机唯一（`Local\YouhouApp.Browser`），无论从哪个目录启动都只能打开一个实例 |
 | v1.0.3 | 2026-12-06 | 内核换便携 Chrome 158（自带 Widevine），DRM 加密视频可播放；扩展改由调试协议 `Extensions.loadUnpacked` 注入，等待后台就绪后再导航；dist 与 GitHub Release v1.0.3 已发布 |
 | v1.0.2 | 2026-12-06 | 换用 Chrome for Testing 161.0.8204.0 内核，支持 H.264/AAC 视频播放；启动时自动为内核补 AppContainer 读取权限 |
 | v1.0.1 | 2026-12-06 | 修复脚本注入兼容性：同步到 `ext/scripts` 前统一套油猴式函数包装，顶层 `return` 脚本不再报语法错误 |
@@ -26,6 +27,37 @@
 | v0.1.0 | 2026-12-05 | 设计稿：选型、方案、原型、真实脚本校验 |
 
 ## 详细更新日志（按版本倒序）
+
+### v1.0.4（2026-12-17）
+
+**背景**
+
+- 本机直接双击 zip 预览里的 `YouhouBrowser.exe` 无法打开产物：zip 预览只解出 exe，缺 `Newtonsoft.Json.dll`，构造主窗口时 `FileNotFoundException` 只写日志并由 `DispatcherUnhandledException` 标记已处理，进程留在后台占着单实例互斥体，用户既看不到错误也无法再次启动；
+- 用户要求 v1.0.4 修复：启动异常弹窗并干净退出、缺文件给出「先完整解压再运行」指引；并明确要求整个程序「只能打开一个实例」，即所有目录共用同一个单实例互斥体。
+
+**变更**
+
+- `App.xaml.cs`：
+  - 单实例互斥体固定为 `Local\YouhouApp.Browser`（`App.MutexName` 常量），全机当前用户会话内唯一：无论程序放在哪个目录，已有一个实例在跑时再次启动都会唤起已有窗口并立即退出，不写配置、不写日志；
+  - `OnStartup` 用 try/catch 包裹启动流程，失败交给 `ReportStartupFailure`：写错误日志 → 弹窗（标题「优猴浏览器」）→ `Shutdown(1)`，经 `OnExit` 释放互斥体，不再残留僵尸进程；
+  - 新增 `BuildStartupFailureMessage`：`FileNotFoundException` / `FileLoadException` / `BadImageFormatException` / `DirectoryNotFoundException` 提示「缺少运行文件，程序可能没有完整解压 … 请先把整个压缩包完整解压到普通文件夹，再运行解压目录中的 YouhouBrowser.exe …」并附原始错误详情；其他异常给出通用启动失败提示；
+  - `OnDispatcherUnhandledException` 在主窗口尚未显示时也走同一缺文件提示并 `Shutdown(1)`；`OnExit` 释放并释放互斥体。
+- `MainWindow.xaml.cs`：新增 `_constructed` 标记，构造函数全程完成后才置位；构造中途抛异常时 WPF 在 `Shutdown` 阶段仍会关闭半成品窗口，`OnClosing` 跳过运行中进程检查与 `SaveQuiet`，`OnClosed` 判空 `_titles`，避免启动失败日志里再出现误导性的「保存配置失败」。
+- 版本升至 1.0.4，`Launcher.csproj` 的 `Version` / `AssemblyVersion` / `FileVersion` 与 `app.manifest` 标识同步为 1.0.4 / 1.0.4.0；
+- `test/ConsoleTests` 新增「启动兜底与单实例」组，覆盖互斥名为固定全机唯一名称（无目录哈希后缀）、缺文件提示文案与通用提示文案。
+
+**验证**
+
+- 构建 0 警告 0 错误，`FileVersion 1.0.4.0`；ConsoleTests 20 组 / 237 项断言通过，失败 0 项；
+- 全局单实例实测：已有一个实例在运行（`dist\YouhouApp-v1.0.3-win64\YouhouBrowser.exe`，PID 2888）时，从另一临时目录启动 v1.0.4 新 exe → 立即以退出码 0 退出，不产生窗口、`config.json`、日志或数据目录，原实例保持运行且不受影响；
+- 启动失败弹窗与退出路径（临时目录，先前构建已验证）：目录只放 exe 与 `.config`、缺 `Newtonsoft.Json.dll` 时，进程弹出「优猴浏览器」错误框并保持响应，日志记录「启动失败：System.IO.FileNotFoundException … Newtonsoft.Json」及调用栈（`ConfigService.Load` ← `MainWindow..ctor` ← `StartLauncher` ← `OnStartup`）；关闭弹窗后退出码 1、日志记录「启动器退出，退出码 1」、无「保存配置失败」、不生成 `config.json`；再次启动仍能弹窗（互斥体已释放）；
+- 临时验证目录与脚本已清理；实战目录 `D:\mysoft\YouhouApp` 未替换，dist 未重打，tag/Release 待授权。
+
+**已知边界**
+
+- 单实例为当前 Windows 用户会话级（`Local\` 命名空间）：同一用户同时只能运行一个优猴浏览器启动器，从任何目录启动第二份都会唤起已有窗口并退出；切换 Windows 用户或会话可各自运行一个；
+- 缺文件提示覆盖程序集加载类异常；其他启动失败（不可写目录、路径自检失败）沿用原有错误弹窗或通用提示；
+- 本版本未涉及内核与扩展逻辑，内核行为与 v1.0.3 相同。
 
 ### v1.0.3（2026-12-06）
 

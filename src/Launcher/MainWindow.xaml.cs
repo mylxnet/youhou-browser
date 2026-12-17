@@ -31,6 +31,7 @@ namespace YouhouApp
         private readonly MainViewModel _viewModel;
 
         private AppConfig _config;
+        private bool _constructed;
         private bool _loadingIdentities;
         private string _selectedSiteId;
 
@@ -70,6 +71,7 @@ namespace YouhouApp
                       _config.sites.Count + " 个，脚本 " + _config.scripts.Count + " 个");
 
             BuildExtension();
+            _constructed = true;
         }
 
         private void BuildExtension()
@@ -813,12 +815,21 @@ namespace YouhouApp
 
         protected override void OnClosed(EventArgs e)
         {
-            _titles.Dispose();
+            if (_titles != null)
+            {
+                _titles.Dispose();
+            }
             base.OnClosed(e);
         }
 
         protected override void OnClosing(CancelEventArgs e)
         {
+            // 构造中途抛异常时 WPF 仍会在 Shutdown 时关闭半成品窗口，这里避免访问未加载的配置
+            if (!_constructed)
+            {
+                base.OnClosing(e);
+                return;
+            }
             if (_registry.AnyRunning)
             {
                 var confirm = MessageBox.Show(

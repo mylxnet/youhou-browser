@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4)](doc/DESIGN.md)
 [![Runtime](https://img.shields.io/badge/Runtime-.NET%20Framework%204.8-512BD4)](src/Launcher/Launcher.csproj)
 [![Kernel](https://img.shields.io/badge/Kernel-Chrome%20158.0.8127.108-0F766E)](doc/DESIGN.md)
-[![Version](https://img.shields.io/badge/Version-v1.0.3-0F766E)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.0.4-0F766E)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/License-MIT-3DA639)](LICENSE)
 [![Stage](https://img.shields.io/badge/Stage-M9%20%E5%A4%9A%E8%BA%AB%E4%BB%BD%E4%B8%8E%E6%89%93%E5%8C%85-B45309)](doc/PROJECT_STATE.md)
 
@@ -22,7 +22,7 @@
 - **脚本是可选增强**：需要时再导入油猴脚本，按 `@match` 自动注入；支持编辑、启停和备份，不导入脚本不影响多身份使用；
 - **离线可用**：不依赖扩展商店、油猴或外网服务。
 
-> 当前源码为 **v1.0.3**：内置内核换成便携 Chrome 158.0.8127.108，自带 Widevine CDM，H.264/AAC 与 DRM 加密视频均可播放；品牌版 Chrome 已移除 `--load-extension`，注入扩展改由启动器通过调试协议加载，并在后台就绪后再打开站点。可执行文件为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。最新发布包仍为 v1.0.0。
+> 当前源码为 **v1.0.4**：启动异常改为弹窗说明并以退出码 1 干净退出（不再残留僵尸进程占锁）；缺少运行文件（例如在压缩包预览里直接运行）会明确提示先完整解压再运行；单实例互斥体全机唯一（`Local\YouhouApp.Browser`），无论程序放在哪个目录，同一时间只能打开一个实例（重复启动唤起已有窗口）。内核沿用 v1.0.3 的便携 Chrome 158.0.8127.108（自带 Widevine CDM，H.264/AAC 与 DRM 加密视频可播放）；品牌版 Chrome 已移除 `--load-extension`，注入扩展改由启动器通过调试协议加载，并在后台就绪后再打开站点。可执行文件为 `YouhouBrowser.exe`；产品以「多身份并行登录」为主，脚本管理作为可选增强；顶栏「打包」可生成个人便携 zip。默认不打包登录档案，解压到其他电脑或 U 盘后首次打开站点重新登录。最新发布包为 v1.0.3。
 
 ### 🎯 核心特性
 
@@ -32,7 +32,7 @@
 | 档案与进程隔离 | 每「站点 × 身份」独立 `user-data-dir` 与进程，Cookie/localStorage/缓存互不可见 | 已完成 |
 | 窗口身份标识 | 浏览器标题追加身份名（如 `页面标题 - Chromium - 管理员`），页面换标题后自动补回 | 已完成 |
 | 档案备份 | 删除站点/身份时把对应登录档案移入 `data/backup/`，不物理删除 | 已完成 |
-| 便携启动器 | 单实例运行，重复启动唤起已有窗口；数据只写程序目录 | 已完成 |
+| 便携启动器 | 全机单实例（所有目录共用一个互斥体，同一时间只能打开一个实例），重复启动唤起已有窗口；启动失败弹窗说明并退出，缺文件提示先完整解压；数据只写程序目录 | 已完成 |
 | 路径自检 | 程序目录不可写时明确报错退出；数据只留在便携目录内 | 已完成 |
 | 运行日志 | 界面实时日志 + 按天文件日志 | 已完成 |
 | 自带内核 | Chrome 158（含 H.264/AAC + Widevine 4.10.3112.0），为各身份档案提供独立运行环境；启动时自动补沙箱读取权限 | 已完成 |
@@ -210,7 +210,7 @@ A portable Windows browser for multi-account work: open the same site in several
 - Browser window titles append the identity name, making parallel accounts easy to tell apart.
 - The program is a green directory: no installer, no admin rights, no data outside the program folder, and it can run from a USB drive.
 - Userscripts are an optional enhancement: import Tampermonkey-style `.user.js` files only when needed; they are injected by `@match` and can be enabled, disabled or edited.
-- **Current v1.0.3**: the bundled kernel is a portable Chrome 158.0.8127.108 with H.264/AAC and Widevine CDM, so both ordinary and DRM-protected video can play. Branded Chrome dropped `--load-extension`, so the launcher loads the generated extension through the DevTools protocol and waits for its background service worker before navigating. The launcher still grants the AppContainer read permission on the kernel at startup, and injected userscripts stay wrapped in a Tampermonkey-style function. The executable is `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default. The latest published package is still v1.0.0.
+- **Current v1.0.4**: startup failures now show an explanatory dialog and exit with code 1 instead of leaving a zombie process holding the single-instance mutex; missing runtime files (for example when running the exe straight from a zip preview) tell the user to extract the whole archive first; the single-instance mutex is machine-user-wide (`Local\YouhouApp.Browser`), so only one instance can run at a time regardless of which folder it was started from (a second launch activates the existing window). The bundled kernel remains a portable Chrome 158.0.8127.108 with H.264/AAC and Widevine CDM, so both ordinary and DRM-protected video can play. Branded Chrome dropped `--load-extension`, so the launcher loads the generated extension through the DevTools protocol and waits for its background service worker before navigating. The launcher still grants the AppContainer read permission on the kernel at startup, and injected userscripts stay wrapped in a Tampermonkey-style function. The executable is `YouhouBrowser.exe`; the top-bar **Package** button creates a personal portable zip with the current sites, identities, kernel and optional scripts. Login profiles, logs and backups are excluded by default. The latest published package is v1.0.3.
 
 ### Tech Stack
 
